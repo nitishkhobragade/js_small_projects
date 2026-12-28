@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="author" content="Nitish Khobragade" />
+    <meta name="description" content="Generate custom QR codes, Micro QR, Data Matrix, Aztec, linear barcodes (Code 128, EAN-13, UPC-A, Code 39), UPI payments, Wi-Fi, vCards, and social media links with custom colors, logos, and instant high-res PNG/JPEG/SVG downloads." />
+    <title>QR &amp; Barcode Generator | Small JS Projects</title>
+    <link rel="icon" type="image/png" href="../logo-n.png" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfeff',
+                            100: '#cffafe',
+                            400: '#22d3ee',
+                            500: '#06b6d4',
+                            600: '#0891b2',
+                            700: '#0e7490',
+                        },
+                        surface: {
+                            950: '#080e1a',
+                            900: '#0b1220',
+                            850: '#10192b',
+                            800: '#152238',
+                            700: '#1e2f4a',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="./style.css" />
+
+    <!-- Barcode & QR Client-Side Libraries (100% browser-based, zero backend) -->
+    <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/bwip-js@4/dist/bwip-js-min.js" defer></script>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-surface-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-surface-900/85 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Left: Mobile drawer trigger + Home + Brand -->
+            <div class="flex items-center gap-3 min-w-0">
+                <button id="mobileMenuBtn" type="button" aria-label="Open code type menu"
+                    class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-slate-700 dark:text-slate-200 hover:border-brand-500 transition">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+
+                <a href="../index.html" title="Back to all JavaScript Projects"
+                    class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 hover:border-brand-400/50 transition">
+                    <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                    <span>All Projects</span>
+                </a>
+
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/20 shrink-0">
+                        <i class="fa-solid fa-qrcode text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">QR &amp; Barcode Generator</h1>
+                            <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-brand-500/10 text-brand-600 dark:text-brand-400 border border-brand-500/20">
+                                <span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>
+                                Offline Ready
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">2D Matrix &bull; Linear Barcodes &bull; UPI &amp; Crypto &bull; Templates</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Quick Actions -->
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="../index.html" aria-label="All Projects"
+                    class="sm:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-slate-600 dark:text-slate-300">
+                    <i class="fa-solid fa-house text-sm"></i>
+                </a>
+                <button id="resetBtn" type="button" title="Reset configuration to defaults"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-surface-700 transition">
+                    <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                    <span class="hidden sm:inline">Reset</span>
+                </button>
+                <button id="themeToggleBtn" type="button" title="Toggle light / dark theme" aria-label="Toggle theme"
+                    class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-slate-700 dark:text-amber-400 hover:border-brand-500 transition">
+                    <i id="themeIcon" class="fa-solid fa-sun"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 grid grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_360px] xl:grid-cols-[285px_minmax(0,1fr)_390px] gap-5 items-start">
+
+        <!-- COLUMN 1: Left Category Sidebar -->
+        <aside id="sidebarPanel"
+            class="fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] bg-white dark:bg-surface-900 border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col transform -translate-x-full transition-transform duration-200 ease-out lg:static lg:translate-x-0 lg:w-auto lg:max-w-none lg:rounded-2xl lg:border lg:shadow-sm lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-104px)]">
+            <div class="flex items-center justify-between mb-3 lg:mb-2.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Code Types</span>
+                <span id="typeCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-surface-800 text-slate-500 dark:text-slate-400">21 types</span>
+                <button id="closeSidebarBtn" type="button" aria-label="Close menu"
+                    class="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-surface-800">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Search Filter -->
+            <div class="relative mb-3">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input id="typeSearchInput" type="search" placeholder="Search QR, UPI, EAN-13..."
+                    class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-850 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition" />
+            </div>
+
+            <!-- Accordion Categories Container (rendered by JS) -->
+            <nav id="categoryNav" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1" aria-label="Barcode and QR categories"></nav>
+        </aside>
+
+        <!-- COLUMN 2: Center Input & Customization Panel -->
+        <section class="space-y-5 min-w-0">
+
+            <!-- Dynamic Data Input Card -->
+            <div class="bg-white dark:bg-surface-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Card Header -->
+                <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-surface-850/60">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="activeTypeIconBox" class="w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+                            <i id="activeTypeIcon" class="fa-solid fa-qrcode text-lg"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h2 id="activeTypeTitle" class="text-base font-bold text-slate-900 dark:text-white leading-tight">Standard QR Code</h2>
+                                <span id="activeTypeBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">2D Code</span>
+                            </div>
+                            <p id="activeTypeDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Encode any URL, text, ID, or custom string into a scannable QR code.</p>
+                        </div>
+                    </div>
+                    <button id="fillSampleBtn" type="button"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 text-slate-600 dark:text-slate-300 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                        <span>Sample Data</span>
+                    </button>
+                </div>
+
+                <!-- Dynamic Fields Body -->
+                <div class="p-5 space-y-4">
+                    <div id="dynamicFields" class="space-y-4"></div>
+
+                    <!-- Live Validation Bar -->
+                    <div id="validationBox" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <div id="validationMessage" class="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>Ready to encode</span>
+                            </div>
+                            <span id="charCountLabel" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">0 chars &bull; 0 bytes</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden">
+                            <div id="capacityBar" class="h-full rounded-full bg-emerald-500 transition-all duration-200" style="width: 10%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Encoded Payload Inspector -->
+                    <details id="payloadDetails" class="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-950/60 overflow-hidden">
+                        <summary class="px-3.5 py-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 cursor-pointer flex items-center justify-between hover:text-slate-700 dark:hover:text-slate-200 select-none">
+                            <span class="flex items-center gap-1.5">
+                                <i class="fa-solid fa-code text-[10px] text-brand-500"></i>
+                                Encoded Payload Preview
+                            </span>
+                            <i class="fa-solid fa-chevron-down text-[10px] transition-transform group-open:rotate-180"></i>
+                        </summary>
+                        <div class="px-3.5 pb-3 pt-1 flex items-start gap-2">
+                            <pre id="encodedPayloadPreview" class="flex-1 text-[11px] font-mono text-slate-700 dark:text-cyan-300 bg-white dark:bg-surface-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 overflow-x-auto whitespace-pre-wrap break-all max-h-32 custom-scrollbar"></pre>
+                            <button id="copyPayloadBtn" type="button" title="Copy raw payload text"
+                                class="shrink-0 px-2.5 py-2 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 text-slate-600 dark:text-slate-300 hover:border-brand-500 hover:text-brand-500 transition">
+                                <i class="fa-regular fa-copy"></i>
+                            </button>
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <!-- Customization Options Card -->
+            <div class="bg-white dark:bg-surface-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-850/60 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-brand-500 text-sm"></i>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Customization &amp; Styling</h3>
+                    </div>
+                    <span id="styleEngineHint" class="text-[11px] text-slate-500 dark:text-slate-400">Live updates</span>
+                </div>
+
+                <div class="p-5 space-y-6">
+                    <!-- 1. Colors -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Colors</label>
+                            <button id="swapColorsBtn" type="button" class="text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1">
+                                <i class="fa-solid fa-arrow-right-arrow-left text-[10px]"></i>
+                                Swap
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Foreground -->
+                            <div class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-850">
+                                <input id="fgColorPicker" type="color" value="#0f172a" aria-label="Foreground color picker"
+                                    class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent p-0 shrink-0 color-swatch" />
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Foreground</div>
+                                    <input id="fgColorHex" type="text" value="#0f172a" maxlength="7"
+                                        class="w-full bg-transparent text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:outline-none uppercase" />
+                                </div>
+                            </div>
+                            <!-- Background -->
+                            <div class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-850">
+                                <input id="bgColorPicker" type="color" value="#ffffff" aria-label="Background color picker"
+                                    class="w-9 h-9 rounded-lg border-0 cursor-pointer bg-transparent p-0 shrink-0 color-swatch" />
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Background</div>
+                                    <input id="bgColorHex" type="text" value="#ffffff" maxlength="7"
+                                        class="w-full bg-transparent text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 focus:outline-none uppercase" />
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Quick Color Presets -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[11px] text-slate-400 mr-1">Presets:</span>
+                            <button type="button" data-fg="#0f172a" data-bg="#ffffff" title="Classic Slate" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#0f172a] border border-slate-300"></span>Classic
+                            </button>
+                            <button type="button" data-fg="#0e7490" data-bg="#ecfeff" title="Ocean Cyan" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#0e7490]"></span>Ocean
+                            </button>
+                            <button type="button" data-fg="#4338ca" data-bg="#eef2ff" title="Royal Indigo" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#4338ca]"></span>Indigo
+                            </button>
+                            <button type="button" data-fg="#047857" data-bg="#ecfdf5" title="Emerald" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#047857]"></span>Emerald
+                            </button>
+                            <button type="button" data-fg="#22d3ee" data-bg="#0b1220" title="Cyber Dark" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#22d3ee] ring-1 ring-slate-600"></span>Cyber
+                            </button>
+                            <button type="button" data-fg="#be123c" data-bg="#fff1f2" title="Crimson" class="color-preset-btn flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] hover:border-brand-500 transition">
+                                <span class="w-3 h-3 rounded-full bg-[#be123c]"></span>Crimson
+                            </button>
+                        </div>
+                        <p id="contrastWarning" class="hidden text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <span>Low color contrast may make this code harder to scan on some cameras.</span>
+                        </p>
+                    </div>
+
+                    <!-- 2. QR Pattern Style (shown for Standard QR & Templates) -->
+                    <div id="qrStyleSection" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                        <div class="space-y-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Dot Style</label>
+                            <div class="grid grid-cols-3 gap-2" id="dotStyleGroup">
+                                <button type="button" data-dot="square" class="option-pill active-pill">
+                                    <i class="fa-solid fa-square text-xs"></i>
+                                    <span>Square</span>
+                                </button>
+                                <button type="button" data-dot="rounded" class="option-pill">
+                                    <i class="fa-solid fa-square-full rounded text-xs"></i>
+                                    <span>Rounded</span>
+                                </button>
+                                <button type="button" data-dot="dots" class="option-pill">
+                                    <i class="fa-solid fa-circle text-[10px]"></i>
+                                    <span>Dots</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Corner Square</label>
+                            <div class="grid grid-cols-3 gap-2" id="cornerStyleGroup">
+                                <button type="button" data-corner="square" class="option-pill active-pill">
+                                    <i class="fa-regular fa-square text-xs"></i>
+                                    <span>Square</span>
+                                </button>
+                                <button type="button" data-corner="extra-rounded" class="option-pill">
+                                    <i class="fa-solid fa-vector-square text-xs"></i>
+                                    <span>Rounded</span>
+                                </button>
+                                <button type="button" data-corner="dot" class="option-pill">
+                                    <i class="fa-regular fa-circle-dot text-xs"></i>
+                                    <span>Dots</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. 1D Linear Barcode Options (shown for Code 128, EAN-13, UPC-A, Code 39) -->
+                    <div id="barcodeStyleSection" class="hidden pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Barcode Display Options</label>
+                        <div class="flex flex-wrap items-center justify-between gap-4 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-850">
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer text-xs font-medium">
+                                <input id="showBarcodeText" type="checkbox" checked class="w-4 h-4 rounded text-brand-500 focus:ring-brand-500 accent-cyan-500" />
+                                <span>Show human-readable text below bars</span>
+                            </label>
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">Bar Height:</span>
+                                <input id="barcodeHeightSlider" type="range" min="40" max="150" step="10" value="80" class="w-28 accent-cyan-500 cursor-pointer" />
+                                <span id="barcodeHeightValue" class="text-[11px] font-mono w-10 text-right">80px</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Logo / Icon Overlay (shown for Standard QR & Templates) -->
+                    <div id="logoSection" class="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Center Logo / Icon Overlay</label>
+                            <button id="removeLogoBtn" type="button" class="hidden text-[11px] font-medium text-rose-500 hover:underline flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                Remove Logo
+                            </button>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                            <label for="logoUploadInput"
+                                class="flex-1 flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-surface-850 hover:border-brand-500 hover:bg-brand-500/5 cursor-pointer transition text-xs font-medium text-slate-600 dark:text-slate-300">
+                                <img id="logoThumbPreview" src="" alt="" class="hidden w-7 h-7 rounded-md object-contain bg-white p-0.5 border border-slate-200" />
+                                <i id="logoUploadIcon" class="fa-solid fa-cloud-arrow-up text-brand-500 text-sm"></i>
+                                <span id="logoUploadLabel">Upload Logo (PNG, JPG, SVG)</span>
+                                <input id="logoUploadInput" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden" />
+                            </label>
+
+                            <div class="flex items-center gap-2 sm:w-44 shrink-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-850">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">Size</span>
+                                <input id="logoSizeSlider" type="range" min="15" max="38" step="1" value="28" class="flex-1 accent-cyan-500 cursor-pointer" />
+                                <span id="logoSizeValue" class="text-[11px] font-mono w-8 text-right">28%</span>
+                            </div>
+                        </div>
+
+                        <!-- Built-in Quick Icons -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[11px] text-slate-400 mr-0.5">Quick Icons:</span>
+                            <button type="button" data-quick-icon="wifi" class="quick-icon-btn" title="Wi-Fi Icon"><i class="fa-solid fa-wifi"></i></button>
+                            <button type="button" data-quick-icon="upi" class="quick-icon-btn" title="UPI / Rupee Icon"><i class="fa-solid fa-indian-rupee-sign"></i></button>
+                            <button type="button" data-quick-icon="btc" class="quick-icon-btn" title="Bitcoin Icon"><i class="fa-brands fa-bitcoin"></i></button>
+                            <button type="button" data-quick-icon="globe" class="quick-icon-btn" title="Website Icon"><i class="fa-solid fa-globe"></i></button>
+                            <button type="button" data-quick-icon="whatsapp" class="quick-icon-btn" title="WhatsApp Icon"><i class="fa-brands fa-whatsapp"></i></button>
+                            <button type="button" data-quick-icon="instagram" class="quick-icon-btn" title="Instagram Icon"><i class="fa-brands fa-instagram"></i></button>
+                            <button type="button" data-quick-icon="linkedin" class="quick-icon-btn" title="LinkedIn Icon"><i class="fa-brands fa-linkedin-in"></i></button>
+                            <button type="button" data-quick-icon="youtube" class="quick-icon-btn" title="YouTube Icon"><i class="fa-brands fa-youtube"></i></button>
+                            <button type="button" data-quick-icon="card" class="quick-icon-btn" title="Contact Card Icon"><i class="fa-solid fa-address-card"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- 5. Resolution Slider & Error Correction Level -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                        <!-- Size Slider -->
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label for="sizeSlider" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Output Resolution</label>
+                                <span id="sizeValueLabel" class="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">512px</span>
+                            </div>
+                            <input id="sizeSlider" type="range" min="256" max="1024" step="64" value="512"
+                                class="w-full h-2 rounded-lg appearance-none bg-slate-200 dark:bg-surface-700 accent-cyan-500 cursor-pointer" />
+                            <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                                <span>256px</span>
+                                <span>512px</span>
+                                <span>768px</span>
+                                <span>1024px</span>
+                            </div>
+                        </div>
+
+                        <!-- Error Correction Level -->
+                        <div id="eclSection" class="space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Error Correction</label>
+                                <span id="eclDescLabel" class="text-[11px] text-slate-400">15% recovery</span>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5" id="eclGroup">
+                                <button type="button" data-ecl="L" class="option-pill text-center">L<span class="hidden xl:inline text-[9px] opacity-70 ml-0.5">7%</span></button>
+                                <button type="button" data-ecl="M" class="option-pill active-pill text-center">M<span class="hidden xl:inline text-[9px] opacity-70 ml-0.5">15%</span></button>
+                                <button type="button" data-ecl="Q" class="option-pill text-center">Q<span class="hidden xl:inline text-[9px] opacity-70 ml-0.5">25%</span></button>
+                                <button type="button" data-ecl="H" class="option-pill text-center">H<span class="hidden xl:inline text-[9px] opacity-70 ml-0.5">30%</span></button>
+                            </div>
+                            <p id="eclAutoNote" class="hidden text-[10px] text-brand-600 dark:text-brand-400">
+                                <i class="fa-solid fa-circle-info mr-1"></i>High (H) is recommended when overlaying a center logo.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMN 3: Right Live Preview & Export Panel -->
+        <aside class="space-y-4 lg:sticky lg:top-[84px]">
+            <div class="bg-white dark:bg-surface-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Preview Header -->
+                <div class="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-surface-850/60">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Preview</span>
+                    <div id="liveStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span id="liveStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="liveStatusText">Live Updated</span>
+                    </div>
+                </div>
+
+                <!-- Preview Canvas Stage -->
+                <div class="p-5 space-y-4">
+                    <div id="previewStage" class="preview-stage relative rounded-2xl p-6 flex items-center justify-center min-h-[280px] border border-slate-200 dark:border-slate-700/70 overflow-hidden">
+                        <!-- Subtle scanner frame corners -->
+                        <span class="scan-corner scan-tl"></span>
+                        <span class="scan-corner scan-tr"></span>
+                        <span class="scan-corner scan-bl"></span>
+                        <span class="scan-corner scan-br"></span>
+
+                        <!-- QR Code Styling Container -->
+                        <div id="qrCanvasContainer" class="flex items-center justify-center max-w-full"></div>
+
+                        <!-- bwip-js Canvas Container (Micro QR, Data Matrix, Aztec) -->
+                        <canvas id="bwipCanvas" class="hidden max-w-full h-auto rounded-lg shadow-sm"></canvas>
+
+                        <!-- JsBarcode SVG Container (Code 128, EAN-13, UPC-A, Code 39) -->
+                        <div id="barcodeContainer" class="hidden flex items-center justify-center max-w-full overflow-x-auto rounded-lg p-2">
+                            <svg id="barcodeSvg" class="max-w-full h-auto"></svg>
+                        </div>
+
+                        <!-- Error Overlay -->
+                        <div id="previewErrorBox" class="hidden flex-col items-center justify-center text-center gap-2 p-4 max-w-[260px]">
+                            <div class="w-11 h-11 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center">
+                                <i class="fa-solid fa-circle-exclamation text-lg"></i>
+                            </div>
+                            <p id="previewErrorTitle" class="text-sm font-bold text-slate-800 dark:text-slate-100">Cannot Generate Code</p>
+                            <p id="previewErrorMsg" class="text-xs text-slate-500 dark:text-slate-400">Please check your input format and try again.</p>
+                        </div>
+                    </div>
+
+                    <!-- Preview Metadata Grid -->
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-surface-850 border border-slate-200/70 dark:border-slate-800">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400">Format</div>
+                            <div id="metaFormat" class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate mt-0.5">QR Code</div>
+                        </div>
+                        <div class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-surface-850 border border-slate-200/70 dark:border-slate-800">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400">Size</div>
+                            <div id="metaSize" class="text-xs font-bold font-mono text-slate-800 dark:text-slate-100 mt-0.5">512px</div>
+                        </div>
+                        <div class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-surface-850 border border-slate-200/70 dark:border-slate-800">
+                            <div class="text-[10px] uppercase tracking-wider text-slate-400">ECC / Engine</div>
+                            <div id="metaExtra" class="text-xs font-bold text-slate-800 dark:text-slate-100 mt-0.5">Level M</div>
+                        </div>
+                    </div>
+
+                    <!-- Export Format Selector -->
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Export Format</label>
+                        <div class="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-surface-850 border border-slate-200/80 dark:border-slate-800" id="exportFormatGroup">
+                            <button type="button" data-format="png" class="format-tab active-format">PNG</button>
+                            <button type="button" data-format="jpeg" class="format-tab">JPEG</button>
+                            <button type="button" data-format="svg" class="format-tab">SVG</button>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="space-y-2.5">
+                        <button id="downloadBtn" type="button"
+                            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-brand-500 to-indigo-600 hover:from-brand-400 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-brand-500/25 active:scale-[0.99] transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-download"></i>
+                            <span id="downloadBtnLabel">Download PNG Code</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button id="copyBtn" type="button"
+                                class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 text-slate-700 dark:text-slate-200 font-medium text-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50">
+                                <i class="fa-regular fa-copy"></i>
+                                <span>Copy Image</span>
+                            </button>
+                            <button id="printBtn" type="button"
+                                class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 hover:border-brand-500 hover:text-brand-600 dark:hover:text-brand-400 text-slate-700 dark:text-slate-200 font-medium text-xs transition flex items-center justify-center gap-1.5 disabled:opacity-50">
+                                <i class="fa-solid fa-print"></i>
+                                <span>Print Code</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent History Card (Saved in localStorage) -->
+            <div class="bg-white dark:bg-surface-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left text-brand-500 text-[11px]"></i>
+                        Recent Exports
+                    </span>
+                    <button id="clearHistoryBtn" type="button" class="hidden text-[11px] text-slate-400 hover:text-rose-500 transition">Clear</button>
+                </div>
+                <div id="historyList" class="p-3 space-y-2 max-h-56 overflow-y-auto custom-scrollbar">
+                    <p class="text-[11px] text-slate-400 text-center py-2">Downloaded or copied codes will appear here for quick reuse.</p>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-surface-900/60 py-4 px-6">
+        <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <p>100% Client-Side &bull; Your data never leaves your browser.</p>
+            <div class="flex items-center gap-4">
+                <a href="../index.html" class="hover:text-brand-500 transition">Small JS Projects</a>
+                <span>&bull;</span>
+                <span>Built with Vanilla JS &amp; Tailwind CSS</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-200">
+        <div id="toastInner" class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 dark:text-emerald-600"></i>
+            <span id="toastText">Done!</span>
+        </div>
+    </div>
+
+    <!-- Dedicated Print Container (visible only when printing) -->
+    <div id="printArea" class="hidden print:flex flex-col items-center justify-center p-8 text-center">
+        <h2 id="printTitle" class="text-xl font-bold text-black mb-2"></h2>
+        <div id="printImageWrap" class="my-4 flex items-center justify-center"></div>
+        <p id="printPayload" class="text-xs font-mono text-gray-700 break-all max-w-md"></p>
+    </div>
+
+    <!-- App Logic -->
+    <script src="./script.js" defer></script>
+</body>
+</html>

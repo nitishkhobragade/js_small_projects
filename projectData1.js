@@ -1,5 +1,14 @@
 const projectData1 = [
   {
+    name: "30. QR & Barcode Generator",
+    playUrl: "./30_qr_code_generator/index.html",
+    sourceCode1: "#",
+    sourceCode2: "#",
+    imageUrl: "./30_qr_code_generator/thumbnail.png",
+    description: "Generate custom QR codes, UPI payments, Wi-Fi, vCards, and linear barcodes with custom colors, logos, and instant high-res downloads.",
+    tags: ["Utility", "QR & Barcode", "Vanilla JS", "Tailwind"]
+  },
+  {
     name: "29. Do You Love Me (HTML, CSS, JavScript)",
     playUrl: "./29_do_u_love_me/index.html",
     sourceCode1: "#",
@@ -250,6 +259,27 @@ const projectData1 = [
       title.textContent = item.name;
       title.className = 'text-center text-lg font-bold text-gray-800';
       card.appendChild(title);
+
+      // Optional description
+      if (item.description) {
+        const desc = document.createElement('p');
+        desc.textContent = item.description;
+        desc.className = 'text-center text-xs text-gray-500 mt-1 line-clamp-2';
+        card.appendChild(desc);
+      }
+
+      // Optional tags/badges
+      if (Array.isArray(item.tags) && item.tags.length > 0) {
+        const tagRow = document.createElement('div');
+        tagRow.className = 'flex flex-wrap justify-center gap-1 mt-2';
+        item.tags.forEach(tag => {
+          const badge = document.createElement('span');
+          badge.textContent = tag;
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100';
+          tagRow.appendChild(badge);
+        });
+        card.appendChild(tagRow);
+      }
 
       // Hover buttons container
       const hoverButtons = document.createElement('div');

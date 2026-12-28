@@ -1,0 +1,317 @@
+/* Custom polish layered on top of Tailwind CSS */
+
+* {
+    box-sizing: border-box;
+}
+
+/* Smooth custom scrollbars */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(6, 182, 212, 0.55);
+}
+
+/* Color picker swatch cleanup */
+.color-swatch::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.color-swatch::-webkit-color-swatch {
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    border-radius: 0.5rem;
+}
+
+.color-swatch::-moz-color-swatch {
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    border-radius: 0.5rem;
+}
+
+/* Reusable form inputs created dynamically in script.js */
+.form-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #475569;
+    margin-bottom: 0.35rem;
+}
+
+.dark .form-label {
+    color: #cbd5e1;
+}
+
+.form-control {
+    width: 100%;
+    padding: 0.625rem 0.8rem;
+    font-size: 0.85rem;
+    border-radius: 0.75rem;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #0f172a;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.dark .form-control {
+    border-color: #334155;
+    background-color: #0b1220;
+    color: #f1f5f9;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: #06b6d4;
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+}
+
+.form-control::placeholder {
+    color: #94a3b8;
+}
+
+.form-hint {
+    font-size: 0.7rem;
+    color: #64748b;
+    margin-top: 0.3rem;
+}
+
+.dark .form-hint {
+    color: #94a3b8;
+}
+
+/* Option pills (Dot style, Corner style, ECL) */
+.option-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.4rem;
+    border-radius: 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dark .option-pill {
+    border-color: #334155;
+    background-color: #10192b;
+    color: #94a3b8;
+}
+
+.option-pill:hover {
+    border-color: #06b6d4;
+    color: #0891b2;
+}
+
+.dark .option-pill:hover {
+    color: #22d3ee;
+}
+
+.option-pill.active-pill {
+    border-color: #06b6d4;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.14), rgba(99, 102, 241, 0.14));
+    color: #0e7490;
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.25);
+}
+
+.dark .option-pill.active-pill {
+    color: #67e8f9;
+    border-color: #22d3ee;
+}
+
+/* Quick icon buttons */
+.quick-icon-btn {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.6rem;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dark .quick-icon-btn {
+    border-color: #334155;
+    background-color: #10192b;
+    color: #cbd5e1;
+}
+
+.quick-icon-btn:hover,
+.quick-icon-btn.active-icon {
+    border-color: #06b6d4;
+    background-color: rgba(6, 182, 212, 0.14);
+    color: #06b6d4;
+    transform: translateY(-1px);
+}
+
+/* Export format segmented tabs */
+.format-tab {
+    padding: 0.45rem 0.5rem;
+    border-radius: 0.6rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dark .format-tab {
+    color: #94a3b8;
+}
+
+.format-tab.active-format {
+    background-color: #ffffff;
+    color: #0e7490;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.dark .format-tab.active-format {
+    background-color: #1e2f4a;
+    color: #22d3ee;
+}
+
+/* Subtle checkered preview backdrop so white/transparent codes stand out */
+.preview-stage {
+    background-color: #f8fafc;
+    background-image:
+        linear-gradient(45deg, #eef2f6 25%, transparent 25%),
+        linear-gradient(-45deg, #eef2f6 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #eef2f6 75%),
+        linear-gradient(-45deg, transparent 75%, #eef2f6 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.dark .preview-stage {
+    background-color: #0d1526;
+    background-image:
+        linear-gradient(45deg, #131f36 25%, transparent 25%),
+        linear-gradient(-45deg, #131f36 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131f36 75%),
+        linear-gradient(-45deg, transparent 75%, #131f36 75%);
+}
+
+/* Scanner frame decorative corners */
+.scan-corner {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-color: rgba(6, 182, 212, 0.55);
+    pointer-events: none;
+}
+
+.scan-tl {
+    top: 12px;
+    left: 12px;
+    border-top: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-left: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-top-left-radius: 6px;
+}
+
+.scan-tr {
+    top: 12px;
+    right: 12px;
+    border-top: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-right: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-top-right-radius: 6px;
+}
+
+.scan-bl {
+    bottom: 12px;
+    left: 12px;
+    border-bottom: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-left: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-bottom-left-radius: 6px;
+}
+
+.scan-br {
+    bottom: 12px;
+    right: 12px;
+    border-bottom: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-right: 2.5px solid rgba(6, 182, 212, 0.65);
+    border-bottom-right-radius: 6px;
+}
+
+/* Keep rendered high-res canvas visually fitted inside preview box */
+#qrCanvasContainer canvas,
+#qrCanvasContainer svg {
+    max-width: 100% !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: 280px;
+    border-radius: 0.75rem;
+    box-shadow: 0 8px 24px rgba(2, 6, 23, 0.16);
+}
+
+#bwipCanvas {
+    max-height: 260px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+#barcodeSvg {
+    max-height: 220px;
+    border-radius: 0.5rem;
+}
+
+/* Category item active state */
+.type-nav-btn.active-type {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(99, 102, 241, 0.12));
+    border-color: rgba(6, 182, 212, 0.45);
+    color: #0e7490;
+}
+
+.dark .type-nav-btn.active-type {
+    color: #67e8f9;
+    border-color: rgba(34, 211, 238, 0.45);
+}
+
+/* Print Stylesheet */
+@media print {
+    header,
+    main,
+    footer,
+    #sidebarBackdrop,
+    #toast {
+        display: none !important;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    #printArea {
+        display: flex !important;
+        min-height: 100vh;
+    }
+
+    #printImageWrap img,
+    #printImageWrap svg {
+        max-width: 340px !important;
+        max-height: 340px !important;
+        height: auto !important;
+    }
+}
