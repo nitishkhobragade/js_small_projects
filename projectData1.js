@@ -1,5 +1,14 @@
 const projectData1 = [
   {
+    name: "31. Audio Visualizer Studio",
+    playUrl: "./31_audio_visualizer/index.html",
+    sourceCode1: "#",
+    sourceCode2: "#",
+    imageUrl: "./31_audio_visualizer/thumbnail.png",
+    description: "Avee-style music visualizer with 22+ presets, separate Bass & Treble bars, custom image/logo layers, 16:9 YouTube & 9:16 Reel modes, and video export.",
+    tags: ["Audio", "Web Audio API", "Canvas", "Video Export", "Vanilla JS"]
+  },
+  {
     name: "30. QR & Barcode Generator",
     playUrl: "./30_qr_code_generator/index.html",
     sourceCode1: "#",

@@ -1,0 +1,284 @@
+/* ==========================================================================
+   Audio Visualizer Studio — Pro Dark Studio CSS
+   ========================================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+/* Custom sleek studio scrollbars */
+.studio-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(34, 211, 238, 0.6);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Subtle studio stage grid backdrop behind preview frame */
+.stage-bg {
+    background-color: #050811;
+    background-image:
+        radial-gradient(circle at 50% 45%, rgba(6, 182, 212, 0.08), transparent 60%),
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
+/* Aspect-ratio container sizing that NEVER stretches or clips */
+#canvasFrame.aspect-16x9 {
+    aspect-ratio: 16 / 9;
+    max-width: 100%;
+    max-height: 100%;
+    width: min(100%, calc((100vh - 185px) * 16 / 9));
+}
+
+#canvasFrame.aspect-9x16 {
+    aspect-ratio: 9 / 16;
+    height: 100%;
+    max-height: 100%;
+    max-width: 100%;
+    width: min(100%, calc((100vh - 185px) * 9 / 16));
+}
+
+@media (max-width: 1024px) {
+    #canvasFrame.aspect-16x9 {
+        width: 100%;
+        height: auto;
+        max-height: 100%;
+    }
+    #canvasFrame.aspect-9x16 {
+        height: 100%;
+        width: auto;
+        max-width: 100%;
+    }
+}
+
+/* Header mode switcher pills */
+.hdr-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.32rem 0.6rem;
+    border-radius: 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #94a3b8;
+    transition: all 0.15s ease;
+}
+
+.hdr-tab:hover {
+    color: #e2e8f0;
+}
+
+.hdr-tab.active-hdr-tab {
+    background: #162038;
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+}
+
+/* Left Panel Tabs */
+.left-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #94a3b8;
+    transition: all 0.15s ease;
+}
+
+.left-tab:hover {
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.left-tab.active-left-tab {
+    color: #22d3ee;
+    background: rgba(6, 182, 212, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.35);
+}
+
+/* Preset Card */
+.preset-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.48rem 0.55rem;
+    border-radius: 0.65rem;
+    border: 1px solid rgba(51, 65, 85, 0.6);
+    background: rgba(15, 22, 41, 0.75);
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.preset-card:hover {
+    border-color: rgba(34, 211, 238, 0.5);
+    background: rgba(22, 32, 56, 0.9);
+    transform: translateX(1px);
+}
+
+.preset-card.active-preset {
+    border-color: #22d3ee;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(139, 92, 246, 0.16));
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
+}
+
+/* Layer Tree Row */
+.layer-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.55rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgba(51, 65, 85, 0.55);
+    background: rgba(15, 22, 41, 0.7);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.layer-row:hover {
+    border-color: rgba(148, 163, 184, 0.45);
+}
+
+.layer-row.active-layer {
+    border-color: #22d3ee;
+    background: rgba(6, 182, 212, 0.14);
+}
+
+/* Dark Studio Range Slider */
+.studio-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 9999px;
+    background: #1e293b;
+    outline: none;
+    cursor: pointer;
+}
+
+.studio-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: #22d3ee;
+    border: 2px solid #0a0f1c;
+    box-shadow: 0 0 6px rgba(34, 211, 238, 0.55);
+    transition: transform 0.12s ease;
+}
+
+.studio-range::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+.studio-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: #22d3ee;
+    border: 2px solid #0a0f1c;
+}
+
+/* Inspector UI Helpers */
+.insp-group {
+    padding: 0.65rem 0.7rem;
+    border-radius: 0.7rem;
+    border: 1px solid rgba(51, 65, 85, 0.55);
+    background: rgba(10, 15, 28, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.insp-group-title {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+}
+
+.insp-select,
+.insp-input {
+    width: 100%;
+    padding: 0.38rem 0.55rem;
+    border-radius: 0.5rem;
+    font-size: 0.73rem;
+    background: #050811;
+    border: 1px solid #334155;
+    color: #f1f5f9;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.insp-select:focus,
+.insp-input:focus {
+    border-color: #22d3ee;
+}
+
+.insp-color {
+    width: 28px;
+    height: 24px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+.insp-color::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.insp-color::-webkit-color-swatch {
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 5px;
+}
+
+.insp-upload-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    border-radius: 0.55rem;
+    border: 1px dashed rgba(34, 211, 238, 0.45);
+    background: rgba(6, 182, 212, 0.07);
+    color: #67e8f9;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.insp-upload-btn:hover {
+    background: rgba(6, 182, 212, 0.16);
+    border-color: #22d3ee;
+}
