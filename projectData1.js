@@ -5,8 +5,8 @@ const projectData1 = [
     sourceCode1: "#",
     sourceCode2: "#",
     imageUrl: "./31_audio_visualizer/thumbnail.png",
-    description: "Avee-style music visualizer with 22+ presets, separate Bass & Treble bars, custom image/logo layers, 16:9 YouTube & 9:16 Reel modes, and video export.",
-    tags: ["Audio", "Web Audio API", "Canvas", "Video Export", "Vanilla JS"]
+    description: "Avee & Poweramp-style music visualizer with 67 presets, Twin Circles, JukeBox Mode, Preset/Bars Shuffle, Measure Rot/Scale/Pos, Copyright Metadata & WebM Video Export.",
+    tags: ["Audio", "JukeBox", "67 Presets", "Video Export", "NMusicBay"]
   },
   {
     name: "30. QR & Barcode Generator",
@@ -249,78 +249,146 @@ const projectData1 = [
   ];
 
 
-  // Function to create cards dynamically
-  function createCards() {
-    const container = document.getElementById('cardContainer');
-    projectData1.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'relative bg-white shadow-lg rounded-lg overflow-hidden w-64 h-65 flex flex-col items-center justify-center p-4 hover:shadow-2xl transition-all duration-300';
+  // ---------- Dynamic Interactive Search, Filter & Mobile-Friendly Card Renderer ----------
+  const PROJECT_CATEGORIES = [
+    'All',
+    'Media & Audio',
+    'Tools & Utilities',
+    'Games',
+    'UI / Effects',
+  ];
 
-      // Project image
+  function inferCategory(item) {
+    const n = (item.name || '').toLowerCase();
+    if (n.includes('visualizer') || n.includes('music') || n.includes('audio')) return 'Media & Audio';
+    if (n.includes('game') || n.includes('tic tac') || n.includes('rock paper') || n.includes('whack') || n.includes('candy') || n.includes('love me')) return 'Games';
+    if (n.includes('color') || n.includes('dark mode') || n.includes('slider') || n.includes('drag') || n.includes('portfolio')) return 'UI / Effects';
+    return 'Tools & Utilities';
+  }
+
+  let activeProjectCategory = 'All';
+
+  function renderCategoryButtons() {
+    const wrap = document.getElementById('categoryFilters');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    PROJECT_CATEGORIES.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const active = cat === activeProjectCategory;
+      btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
+        active
+          ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-lg shadow-cyan-500/20'
+          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-cyan-500/60 hover:text-cyan-300'
+      }`;
+      btn.textContent = cat;
+      btn.addEventListener('click', () => {
+        activeProjectCategory = cat;
+        renderCategoryButtons();
+        renderProjectGrid();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderProjectGrid() {
+    const container = document.getElementById('cardContainer');
+    const searchInput = document.getElementById('projectSearchInput');
+    const countBadge = document.getElementById('projectCountBadge');
+    if (!container) return;
+
+    const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    const filtered = projectData1.filter(item => {
+      const cat = item.category || inferCategory(item);
+      const matchCat = activeProjectCategory === 'All' || cat === activeProjectCategory;
+      const hay = `${item.name} ${item.description || ''} ${(item.tags || []).join(' ')} ${cat}`.toLowerCase();
+      return matchCat && (!query || hay.includes(query));
+    });
+
+    if (countBadge) countBadge.textContent = `${filtered.length} Project${filtered.length === 1 ? '' : 's'}`;
+    container.innerHTML = '';
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="col-span-full text-center py-14 text-slate-400 text-sm">No projects match your search. Try another keyword!</div>`;
+      return;
+    }
+
+    filtered.forEach(item => {
+      const cat = item.category || inferCategory(item);
+      const card = document.createElement('article');
+      card.className = 'group relative bg-slate-900 border border-slate-800 hover:border-cyan-500/60 rounded-2xl overflow-hidden flex flex-col shadow-lg hover:shadow-cyan-500/10 hover:-translate-y-1 transition-all duration-300';
+
+      // Thumbnail
+      const imgWrap = document.createElement('a');
+      imgWrap.href = item.playUrl;
+      imgWrap.className = 'relative block aspect-video overflow-hidden bg-slate-950';
       const img = document.createElement('img');
       img.src = item.imageUrl;
       img.alt = item.name;
-      img.className = 'w-full h-32 object-cover mb-2'; // Adjust as needed
-      card.appendChild(img);
+      img.loading = 'lazy';
+      img.className = 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300';
+      imgWrap.appendChild(img);
 
-      // Card title
+      const catPill = document.createElement('span');
+      catPill.textContent = cat;
+      catPill.className = 'absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-950/80 text-cyan-300 border border-cyan-500/30 backdrop-blur-sm';
+      imgWrap.appendChild(catPill);
+      card.appendChild(imgWrap);
+
+      // Card Body
+      const body = document.createElement('div');
+      body.className = 'p-4 flex-1 flex flex-col gap-2';
+
       const title = document.createElement('h2');
       title.textContent = item.name;
-      title.className = 'text-center text-lg font-bold text-gray-800';
-      card.appendChild(title);
+      title.className = 'text-sm sm:text-base font-bold text-white leading-snug group-hover:text-cyan-300 transition';
+      body.appendChild(title);
 
-      // Optional description
       if (item.description) {
         const desc = document.createElement('p');
         desc.textContent = item.description;
-        desc.className = 'text-center text-xs text-gray-500 mt-1 line-clamp-2';
-        card.appendChild(desc);
+        desc.className = 'text-xs text-slate-400 leading-relaxed line-clamp-2';
+        body.appendChild(desc);
       }
 
-      // Optional tags/badges
       if (Array.isArray(item.tags) && item.tags.length > 0) {
         const tagRow = document.createElement('div');
-        tagRow.className = 'flex flex-wrap justify-center gap-1 mt-2';
-        item.tags.forEach(tag => {
+        tagRow.className = 'flex flex-wrap gap-1 pt-1';
+        item.tags.slice(0, 4).forEach(tag => {
           const badge = document.createElement('span');
           badge.textContent = tag;
-          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100';
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700';
           tagRow.appendChild(badge);
         });
-        card.appendChild(tagRow);
+        body.appendChild(tagRow);
       }
 
-      // Hover buttons container
-      const hoverButtons = document.createElement('div');
-      hoverButtons.className = 'absolute inset-0 bg-gray-900 bg-opacity-75 flex flex-col items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-300';
+      // Direct Mobile-Friendly Action Button Row (always clickable on phones!)
+      const actions = document.createElement('div');
+      actions.className = 'mt-auto pt-3 flex items-center gap-2';
+      const openBtn = document.createElement('a');
+      openBtn.href = item.playUrl;
+      openBtn.className = 'flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:opacity-95 text-white text-center text-xs font-bold transition';
+      openBtn.textContent = 'Open Project →';
+      actions.appendChild(openBtn);
+      body.appendChild(actions);
 
-      // Play button
-      const playButton = document.createElement('a');
-      playButton.href = item.playUrl;
-      playButton.className = 'text-white px-4 py-2 m-1 bg-blue-600 rounded-lg hover:bg-blue-500 transition duration-200';
-      playButton.textContent = 'Play Project';
-      hoverButtons.appendChild(playButton);
-
-      // Source Code 1 button
-      const sourceButton1 = document.createElement('a');
-      sourceButton1.href = item.sourceCode1;
-      sourceButton1.className = 'text-white px-4 py-2 m-1 bg-green-600 rounded-lg hover:bg-green-500 transition duration-200';
-      sourceButton1.textContent = 'Code 1';
-      sourceButton1.target = '';
-      hoverButtons.appendChild(sourceButton1);
-
-      // Source Code 2 button
-      const sourceButton2 = document.createElement('a');
-      sourceButton2.href = item.sourceCode2;
-      sourceButton2.className = 'text-white px-4 py-2 m-1 bg-red-600 rounded-lg hover:bg-red-500 transition duration-200';
-      sourceButton2.textContent = 'Code 2';
-      sourceButton2.target = '';
-      hoverButtons.appendChild(sourceButton2);
-
-      card.appendChild(hoverButtons);
+      card.appendChild(body);
       container.appendChild(card);
     });
   }
 
-  // Initialize cards on page load
-  window.onload = createCards;
+  function createCards() {
+    renderCategoryButtons();
+    renderProjectGrid();
+    const searchInput = document.getElementById('projectSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', renderProjectGrid);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', createCards);
+  } else {
+    createCards();
+  }

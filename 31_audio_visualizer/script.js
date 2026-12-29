@@ -1,37 +1,54 @@
 /* ==========================================================================
-   Audio Visualizer Studio — Avee-Style Pro Engine
+   NMusicBay Audio Visualizer Studio — Avee / Poweramp Pro Engine
+   Author: Nitish Khobragade | Company: NMusicBay
    Pure Vanilla JS: Web Audio API + HTML5 Canvas + MediaRecorder API
+   Features: 56+ Presets, Twin Circles, Measure Rot/Scale/Pos (13 Avee modes),
+             JukeBox Multi-Song Mode, Preset/Bars Shuffle, Eco Mobile Perf,
+             Copyright Metadata Sidecar, WebM Video Export
    ========================================================================== */
 
 (() => {
     'use strict';
 
     const PRESETS = window.AV_PRESETS || [];
+    const MEASURE_OPTIONS = window.AV_MEASURE_OPTIONS || [{ value: 'Nothing', label: 'Nothing' }];
     const clonePreset = window.cloneAvPreset || (p => JSON.parse(JSON.stringify(p)));
+
+    // Auto-detect mobile / lower-power device for smooth out-of-the-box FPS
+    const IS_MOBILE_HINT = window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
 
     // ---------- Application State ----------
     const state = {
-        aspect: '16:9',      // '16:9' | '9:16'
-        resolution: 720,     // 720 | 1080
-        fps: 30,             // 24 | 30 | 60
-        fftSize: 1024,
+        aspect: '16:9',
+        resolution: 720,
+        fps: 30,
+        perfMode: IS_MOBILE_HINT ? 'eco' : 'balanced', // 'eco' | 'balanced' | 'ultra'
+        fftSize: IS_MOBILE_HINT ? 512 : 1024,
         smoothing: 0.80,
         volume: 0.85,
         muted: false,
         loop: true,
 
-        sourceMode: 'demo',  // 'demo' | 'file'
+        // Audio source & JukeBox playlist
+        sourceMode: 'demo', // 'demo' | 'file'
         isPlaying: false,
         audioFileName: '',
         demoElapsed: 0,
         demoDuration: 180,
+        jukebox: [],        // Array of { id, name, url, size, duration }
+        jukeboxIndex: -1,
+        jukeboxAutoPlay: true,
 
-        activePresetId: 'neon_cyber_ring',
+        // Visual Shuffle mode (works for single track AND JukeBox!)
+        shuffleMode: 'single',      // 'single' | 'presets' | 'bars'
+        shuffleInterval: '20',      // '10' | '20' | '30' | '60' | 'track'
+        shuffleElapsed: 0,
+
+        activePresetId: PRESETS[0] ? PRESETS[0].id : 'winged_halo',
         activePresetCategory: 'All',
-        selectedLayer: 'bass', // 'background' | 'logo' | 'bass' | 'treble' | 'particles' | 'text'
+        selectedLayer: 'bass',
         config: clonePreset(PRESETS[0]),
 
-        // User-uploaded client-side images (never leave the browser)
         images: {
             background: null,
             logo: null,
@@ -39,14 +56,20 @@
             trebleBarFill: null,
         },
 
-        // Runtime metrics
+        // Real-time audio & animation state
         bassEnergy: 0,
+        prevBassEnergy: 0,
+        beatPulse: 0,
+        beatTrigger: 0,
         trebleEnergy: 0,
         midEnergy: 0,
-        logoAngle: 0,
+        totalTime: 0,
+        playTime: 0,
         radarAngle: 0,
         gridOffset: 0,
         rainbowHue: 0,
+
+        // Video Recording
         isRecording: false,
         recStartTime: 0,
         recBytes: 0,
@@ -61,26 +84,48 @@
         { id: 'text', label: 'Title, Progress & Brand', icon: 'fa-solid fa-font', color: 'text-emerald-400' },
     ];
 
+    const BAR_MODES = [
+        'ring', 'mirrorRing', 'spikes', 'dotsRing', 'prism', 'halfCircle',
+        'linearBars', 'segmentedBars', 'oscilloscope', 'auroraWave', 'helix',
+        'woofer', 'vortex', 'wingedHalo', 'twinRings', 'twinBars', 'twinSpikes',
+        'twinCatEars', 'catEars',
+    ];
+
+    const SHUFFLE_PALETTES = [
+        ['#06b6d4', '#8b5cf6'], ['#ec4899', '#facc15'], ['#22c55e', '#06b6d4'],
+        ['#f97316', '#ef4444'], ['#38bdf8', '#e879f9'], ['#fbbf24', '#fb7185'],
+        ['#14b8a6', '#6366f1'], ['#ffffff', '#38bdf8'], ['#a855f7', '#22d3ee'],
+    ];
+
     // ---------- DOM Cache ----------
     const els = {};
     function cacheDom() {
         const ids = [
-            'mode16x9Btn', 'mode9x16Btn', 'resolutionSelect', 'fpsSelect',
+            'mode16x9Btn', 'mode9x16Btn', 'resolutionSelect', 'fpsSelect', 'perfModeSelect',
             'demoBeatBtn', 'audioUploadInput', 'exportVideoBtn', 'exportBtnIcon', 'exportBtnText',
             'recordingBanner', 'recTimer', 'recSizeLabel', 'recProgressBar', 'stopRecordBtn',
-            'toggleLeftPanelBtn', 'toggleRightPanelBtn', 'panelBackdrop', 'leftPanel', 'rightPanel',
-            'tabPresetsBtn', 'tabLayersBtn', 'presetsView', 'layersView',
-            'presetCount', 'presetSearchInput', 'presetFilterChips', 'presetGrid',
+            'toggleLeftPanelBtn', 'toggleRightPanelBtn', 'closeLeftPanelBtn', 'closeRightPanelBtn',
+            'panelBackdrop', 'leftPanel', 'rightPanel',
+            'tabPresetsBtn', 'tabJukeboxBtn', 'tabLayersBtn',
+            'presetsView', 'jukeboxView', 'layersView',
+            'presetCount', 'jukeboxCount', 'presetSearchInput', 'presetFilterChips', 'presetGrid',
+            'shuffleModeSelect', 'shuffleIntervalSelect',
+            'jukeboxAddInput', 'jukeboxClearBtn', 'jukeboxAutoPlayToggle', 'jukeboxTotalDur', 'jukeboxList',
             'layerTree', 'fftSizeSelect', 'smoothingSlider', 'smoothingVal',
             'sourceBadge', 'sourceBadgeText', 'activePresetLabel', 'canvasDimLabel',
             'fpsReadout', 'bassPeakReadout', 'treblePeakReadout',
             'canvasStage', 'canvasFrame', 'visualizerCanvas', 'canvasStartHint', 'centerPlayOverlayBtn',
             'currentTimeLabel', 'seekBar', 'durationLabel',
-            'playPauseBtn', 'playPauseIcon', 'restartBtn', 'loopBtn',
+            'prevTrackBtn', 'nextTrackBtn', 'skipBackBtn', 'skipFwdBtn',
+            'playPauseBtn', 'playPauseIcon', 'loopBtn',
             'nowPlayingTitle', 'nowPlayingSub',
             'muteBtn', 'volumeIcon', 'volumeSlider', 'snapshotBtn', 'fullscreenBtn',
-            'inspectorIcon', 'inspectorTitle', 'inspectorVisibleToggle', 'inspectorBody',
+            'inspectorLayerRail', 'inspectorIcon', 'inspectorTitle', 'inspectorVisibleToggle', 'inspectorBody',
             'resetPresetBtn', 'randomizeBtn',
+            'exportModal', 'closeExportModalBtn', 'cancelExportBtn', 'confirmExportBtn',
+            'expFileName', 'expPresetSize', 'expFps', 'expBitrate', 'expCodec', 'expIncludeAudio',
+            'expSaveMetaSidecar', 'copyMetadataBtn',
+            'metaAuthor', 'metaCompany', 'metaAlbumArtist', 'metaCopyright', 'metaYear', 'metaGenre', 'metaComment',
             'toast', 'toastIcon', 'toastText',
             'audioElement',
         ];
@@ -90,7 +135,14 @@
     const canvas = () => els.visualizerCanvas;
     let ctx = null;
 
-    // ---------- Procedural Default Texture for "Image-Filled Bars" Preset ----------
+    // Helper: scale glow blur by Performance Mode (Eco eliminates heavy Android blur lag!)
+    function glowPx(amount, scale) {
+        if (state.perfMode === 'eco') return 0;
+        const mult = state.perfMode === 'balanced' ? 0.58 : 1.0;
+        return Math.max(0, amount * mult * scale);
+    }
+
+    // ---------- Procedural Default Texture for Image-Filled Modes ----------
     let defaultBarTexture = null;
     function buildDefaultBarTexture() {
         const c = document.createElement('canvas');
@@ -104,20 +156,11 @@
         grad.addColorStop(1, '#f59e0b');
         g.fillStyle = grad;
         g.fillRect(0, 0, 512, 512);
-        // Subtle geometric streaks for clear visual texture masking
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 16; i++) {
             g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)';
             g.beginPath();
             g.arc((i * 73) % 512, (i * 131) % 512, 42 + (i % 5) * 18, 0, Math.PI * 2);
             g.fill();
-        }
-        g.strokeStyle = 'rgba(255,255,255,0.22)';
-        g.lineWidth = 4;
-        for (let y = 0; y < 512; y += 36) {
-            g.beginPath();
-            g.moveTo(0, y);
-            g.bezierCurveTo(170, y - 24, 340, y + 24, 512, y);
-            g.stroke();
         }
         defaultBarTexture = c;
     }
@@ -155,7 +198,6 @@
         freqData = new Uint8Array(analyser.frequencyBinCount);
         timeData = new Uint8Array(analyser.frequencyBinCount);
 
-        // Attach uploaded audio element once
         if (!mediaElementSrc && els.audioElement) {
             try {
                 mediaElementSrc = audioCtx.createMediaElementSource(els.audioElement);
@@ -172,7 +214,7 @@
         timeData = new Uint8Array(analyser.frequencyBinCount);
     }
 
-    // ---------- Built-in Procedural Demo Synth Beat (124 BPM Trap/EDM Groove) ----------
+    // ---------- Built-in Procedural Demo Synth Beat (124 BPM) ----------
     let demoTimer = null;
     let demoStep = 0;
     let noiseBuffer = null;
@@ -196,96 +238,57 @@
         osc.frequency.exponentialRampToValueAtTime(28, t + 0.34);
         g.gain.setValueAtTime(0.95, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-        osc.connect(g);
-        g.connect(gainNode);
-        osc.start(t);
-        osc.stop(t + 0.38);
+        osc.connect(g); g.connect(gainNode);
+        osc.start(t); osc.stop(t + 0.38);
     }
 
     function triggerSnare(t) {
         const src = audioCtx.createBufferSource();
         src.buffer = getNoiseBuffer();
         const bp = audioCtx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(1850, t);
-        bp.Q.value = 0.85;
+        bp.type = 'bandpass'; bp.frequency.setValueAtTime(1850, t); bp.Q.value = 0.85;
         const g = audioCtx.createGain();
-        g.gain.setValueAtTime(0.42, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-        src.connect(bp);
-        bp.connect(g);
-        g.connect(gainNode);
-        src.start(t);
-        src.stop(t + 0.2);
-
-        const body = audioCtx.createOscillator();
-        const bg = audioCtx.createGain();
-        body.type = 'triangle';
-        body.frequency.setValueAtTime(200, t);
-        body.frequency.exponentialRampToValueAtTime(100, t + 0.09);
-        bg.gain.setValueAtTime(0.26, t);
-        bg.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-        body.connect(bg);
-        bg.connect(gainNode);
-        body.start(t);
-        body.stop(t + 0.12);
+        g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        src.connect(bp); bp.connect(g); g.connect(gainNode);
+        src.start(t); src.stop(t + 0.2);
     }
 
     function triggerHiHat(t, accent = false) {
         const src = audioCtx.createBufferSource();
         src.buffer = getNoiseBuffer();
         const hp = audioCtx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(accent ? 6800 : 8800, t);
+        hp.type = 'highpass'; hp.frequency.setValueAtTime(accent ? 6800 : 8800, t);
         const g = audioCtx.createGain();
-        g.gain.setValueAtTime(accent ? 0.18 : 0.09, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + (accent ? 0.09 : 0.04));
-        src.connect(hp);
-        hp.connect(g);
-        g.connect(gainNode);
-        src.start(t);
-        src.stop(t + 0.1);
+        g.gain.setValueAtTime(accent ? 0.17 : 0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + (accent ? 0.09 : 0.04));
+        src.connect(hp); hp.connect(g); g.connect(gainNode);
+        src.start(t); src.stop(t + 0.1);
     }
 
     function triggerBassNote(t, freq) {
         const osc = audioCtx.createOscillator();
         const lp = audioCtx.createBiquadFilter();
         const g = audioCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, t);
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(420, t);
-        lp.frequency.exponentialRampToValueAtTime(120, t + 0.22);
-        g.gain.setValueAtTime(0.28, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(lp);
-        lp.connect(g);
-        g.connect(gainNode);
-        osc.start(t);
-        osc.stop(t + 0.26);
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, t);
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(420, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.22);
+        g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(lp); lp.connect(g); g.connect(gainNode);
+        osc.start(t); osc.stop(t + 0.26);
     }
 
     function triggerSynthPluck(t, freq) {
         const osc = audioCtx.createOscillator();
         const lp = audioCtx.createBiquadFilter();
         const g = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(3400, t);
-        lp.frequency.exponentialRampToValueAtTime(700, t + 0.2);
-        g.gain.setValueAtTime(0.16, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        osc.connect(lp);
-        lp.connect(g);
-        g.connect(gainNode);
-        osc.start(t);
-        osc.stop(t + 0.24);
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t);
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(700, t + 0.2);
+        g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(lp); lp.connect(g); g.connect(gainNode);
+        osc.start(t); osc.stop(t + 0.24);
     }
 
     const BASS_SEQ = [55, 0, 55, 0, 65.41, 0, 49, 0, 55, 0, 55, 0, 73.42, 0, 65.41, 0];
     const ARP_SEQ = [440, 523.25, 659.25, 783.99, 659.25, 523.25, 493.88, 659.25, 440, 523.25, 659.25, 880, 783.99, 659.25, 587.33, 523.25];
-    const STEP_MS = (60 / 124 / 4) * 1000; // 16th note @ 124 BPM
+    const STEP_MS = (60 / 124 / 4) * 1000;
 
     function startDemoSynth() {
         stopDemoSynth();
@@ -294,15 +297,12 @@
             if (!state.isPlaying || state.sourceMode !== 'demo') return;
             const t = audioCtx.currentTime + 0.02;
             const s = demoStep % 16;
-
             if (s === 0 || s === 6 || s === 10 || s === 14) triggerKick(t);
             if (s === 4 || s === 12) triggerSnare(t);
             triggerHiHat(t, s % 4 === 2);
             if (s === 15) triggerHiHat(t + 0.06, false);
-
             if (BASS_SEQ[s]) triggerBassNote(t, BASS_SEQ[s]);
             if (s % 2 === 0 || s === 11) triggerSynthPluck(t, ARP_SEQ[s]);
-
             demoStep++;
         };
         runStep();
@@ -310,20 +310,161 @@
     }
 
     function stopDemoSynth() {
-        if (demoTimer) {
-            clearInterval(demoTimer);
-            demoTimer = null;
+        if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    }
+
+    // ---------- JukeBox Multi-Song Queue Helpers ----------
+    function addFilesToJukebox(fileList, autoSwitchToPlay = true) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const wasEmpty = state.jukebox.length === 0;
+        const firstNewIdx = state.jukebox.length;
+
+        files.forEach(file => {
+            const url = URL.createObjectURL(file);
+            const entry = {
+                id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: file.name.replace(/\.[^/.]+$/, ''),
+                url,
+                size: file.size,
+                duration: 0,
+            };
+            state.jukebox.push(entry);
+
+            // Probe duration asynchronously
+            const probe = new Audio();
+            probe.preload = 'metadata';
+            probe.src = url;
+            probe.onloadedmetadata = () => {
+                if (isFinite(probe.duration)) {
+                    entry.duration = probe.duration;
+                    renderJukeboxList();
+                }
+            };
+        });
+
+        renderJukeboxList();
+        showToast(files.length > 1 ? `Added ${files.length} songs to JukeBox!` : `Loaded: ${files[0].name}`, 'success');
+
+        if (autoSwitchToPlay) {
+            playJukeboxTrack(wasEmpty ? 0 : firstNewIdx);
+            if (files.length > 1) switchLeftTab('jukebox');
+        }
+    }
+
+    function playJukeboxTrack(index) {
+        if (index < 0 || index >= state.jukebox.length) return;
+        const track = state.jukebox[index];
+        state.jukeboxIndex = index;
+        state.sourceMode = 'file';
+        state.audioFileName = track.name;
+        els.audioElement.src = track.url;
+        els.audioElement.loop = state.jukebox.length === 1 && state.loop;
+        state.config.text.title = track.name;
+        els.nowPlayingTitle.textContent = track.name;
+        els.nowPlayingSub.textContent = state.jukebox.length > 1
+            ? `JukeBox ${index + 1}/${state.jukebox.length} • ${(track.size / (1024 * 1024)).toFixed(1)} MB`
+            : `Local Track • ${(track.size / (1024 * 1024)).toFixed(1)} MB`;
+
+        // Trigger Shuffle on song change if enabled!
+        if (state.shuffleMode !== 'single' && state.shuffleInterval === 'track') {
+            triggerVisualShuffle(true);
+        }
+
+        if (state.selectedLayer === 'text') renderInspector();
+        renderJukeboxList();
+        playAudio();
+    }
+
+    function renderJukeboxList() {
+        els.jukeboxCount.textContent = state.jukebox.length;
+        const totalSec = state.jukebox.reduce((acc, t) => acc + (t.duration || 0), 0);
+        els.jukeboxTotalDur.textContent = `${formatTime(totalSec)} total`;
+        els.jukeboxList.innerHTML = '';
+
+        if (!state.jukebox.length) {
+            els.jukeboxList.innerHTML = `
+                <div class="text-center py-8 px-3 text-[11px] text-slate-400 space-y-2">
+                    <i class="fa-solid fa-music text-2xl text-slate-600"></i>
+                    <p>Select multiple MP3/WAV songs to build a non-stop JukeBox video!</p>
+                    <p class="text-[10px] text-slate-500">Pair with <strong>Shuffle Presets</strong> for dynamic visuals per track.</p>
+                </div>`;
+            return;
+        }
+
+        state.jukebox.forEach((track, i) => {
+            const active = state.sourceMode === 'file' && i === state.jukeboxIndex;
+            const row = document.createElement('div');
+            row.className = `flex items-center gap-2 p-2 rounded-lg border transition cursor-pointer ${
+                active
+                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200'
+                    : 'bg-studio-950/70 border-slate-800/80 text-slate-300 hover:border-slate-600'
+            }`;
+            row.innerHTML = `
+                <span class="w-5 text-center font-mono text-[10px] ${active ? 'text-cyan-300' : 'text-slate-500'}">
+                    ${active && state.isPlaying ? '<i class="fa-solid fa-volume-high"></i>' : String(i + 1).padStart(2, '0')}
+                </span>
+                <span class="flex-1 min-w-0">
+                    <span class="block text-[11px] font-semibold truncate">${track.name}</span>
+                    <span class="block text-[9px] font-mono text-slate-500">${track.duration ? formatTime(track.duration) : '...'} &bull; ${(track.size / (1024 * 1024)).toFixed(1)} MB</span>
+                </span>
+            `;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'w-6 h-6 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0';
+            delBtn.innerHTML = '<i class="fa-solid fa-xmark text-[10px]"></i>';
+            delBtn.addEventListener('click', e => {
+                e.stopPropagation();
+                URL.revokeObjectURL(track.url);
+                state.jukebox.splice(i, 1);
+                if (state.jukeboxIndex >= state.jukebox.length) state.jukeboxIndex = state.jukebox.length - 1;
+                renderJukeboxList();
+            });
+            row.appendChild(delBtn);
+            row.addEventListener('click', () => playJukeboxTrack(i));
+            els.jukeboxList.appendChild(row);
+        });
+    }
+
+    // ---------- Preset / Bars Shuffle Logic ----------
+    function triggerVisualShuffle(silent = false) {
+        if (state.shuffleMode === 'presets') {
+            const others = PRESETS.filter(p => p.id !== state.activePresetId);
+            const next = others[Math.floor(Math.random() * others.length)] || PRESETS[0];
+            if (next) {
+                const keepTitle = state.config.text.title;
+                const keepArtist = state.config.text.artist;
+                state.activePresetId = next.id;
+                state.config = clonePreset(next);
+                if (state.sourceMode === 'file') {
+                    state.config.text.title = keepTitle;
+                    state.config.text.artist = keepArtist;
+                }
+                initParticles();
+                els.activePresetLabel.textContent = next.name;
+                renderPresetGrid(els.presetSearchInput.value);
+                renderInspector();
+                if (!silent) showToast(`Shuffled Preset: ${next.name}`, 'info');
+            }
+        } else if (state.shuffleMode === 'bars') {
+            const mode = BAR_MODES[Math.floor(Math.random() * BAR_MODES.length)];
+            const pal = SHUFFLE_PALETTES[Math.floor(Math.random() * SHUFFLE_PALETTES.length)];
+            state.config.bass.mode = mode;
+            state.config.bass.colorMode = Math.random() > 0.78 ? 'rainbow' : 'gradient';
+            state.config.bass.color1 = pal[0];
+            state.config.bass.color2 = pal[1];
+            state.config.treble.color1 = pal[1];
+            state.config.treble.color2 = pal[0];
+            if (state.selectedLayer === 'bass' || state.selectedLayer === 'treble') renderInspector();
+            if (!silent) showToast(`Shuffled Bars: ${mode}`, 'info');
         }
     }
 
     // ---------- Playback Controls ----------
     function togglePlay() {
         ensureAudioContext();
-        if (state.isPlaying) {
-            pauseAudio();
-        } else {
-            playAudio();
-        }
+        if (state.isPlaying) pauseAudio();
+        else playAudio();
     }
 
     function playAudio() {
@@ -335,15 +476,14 @@
         if (state.sourceMode === 'demo') {
             els.audioElement.pause();
             startDemoSynth();
-            els.sourceBadgeText.textContent = 'Demo Synth Live';
+            els.sourceBadgeText.textContent = 'Demo Live';
         } else {
             stopDemoSynth();
-            els.audioElement.loop = state.loop;
-            els.audioElement.play().catch(() => {
-                showToast('Click Play again to unlock audio playback', 'error');
-            });
-            els.sourceBadgeText.textContent = 'Audio Playing';
+            els.audioElement.loop = state.jukebox.length <= 1 && state.loop;
+            els.audioElement.play().catch(() => showToast('Tap Play again to start audio', 'error'));
+            els.sourceBadgeText.textContent = state.jukebox.length > 1 ? `JukeBox ${state.jukeboxIndex + 1}/${state.jukebox.length}` : 'Playing';
         }
+        renderJukeboxList();
     }
 
     function pauseAudio() {
@@ -351,17 +491,43 @@
         els.playPauseIcon.className = 'fa-solid fa-play text-xs ml-0.5';
         stopDemoSynth();
         els.audioElement.pause();
-        els.sourceBadgeText.textContent = state.sourceMode === 'demo' ? 'Demo Beat Paused' : 'Paused';
+        els.sourceBadgeText.textContent = 'Paused';
+        renderJukeboxList();
     }
 
-    function restartAudio() {
-        demoStep = 0;
-        if (state.sourceMode === 'demo') {
-            state.demoElapsed = 0;
-        } else {
-            els.audioElement.currentTime = 0;
+    function prevTrack() {
+        if (state.sourceMode === 'file' && state.jukebox.length > 1 && els.audioElement.currentTime < 3) {
+            const idx = (state.jukeboxIndex - 1 + state.jukebox.length) % state.jukebox.length;
+            playJukeboxTrack(idx);
+            return;
         }
+        demoStep = 0;
+        if (state.sourceMode === 'demo') state.demoElapsed = 0;
+        else els.audioElement.currentTime = 0;
         if (!state.isPlaying) playAudio();
+    }
+
+    function nextTrack() {
+        if (state.sourceMode === 'file' && state.jukebox.length > 1) {
+            const idx = (state.jukeboxIndex + 1) % state.jukebox.length;
+            playJukeboxTrack(idx);
+        } else {
+            skipSeconds(15);
+        }
+    }
+
+    function skipSeconds(delta) {
+        if (state.sourceMode === 'file' && isFinite(els.audioElement.duration)) {
+            const next = Math.max(0, Math.min(els.audioElement.duration, els.audioElement.currentTime + delta));
+            els.audioElement.currentTime = next;
+            els.currentTimeLabel.textContent = formatTime(next);
+            els.seekBar.value = els.audioElement.duration > 0 ? (next / els.audioElement.duration) * 100 : 0;
+        } else {
+            state.demoElapsed = Math.max(0, Math.min(state.demoDuration, state.demoElapsed + delta));
+            els.currentTimeLabel.textContent = formatTime(state.demoElapsed);
+            els.seekBar.value = (state.demoElapsed / state.demoDuration) * 100;
+        }
+        showToast(`${delta > 0 ? '+' : ''}${delta}s`, 'info');
     }
 
     function formatTime(sec) {
@@ -384,24 +550,20 @@
         els.toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
         toastTimer = setTimeout(() => {
             els.toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
-        }, 2500);
+        }, 2300);
     }
 
-    // ---------- Canvas Sizing (16:9 YouTube vs 9:16 Reels) ----------
+    // ---------- Canvas Sizing ----------
     function updateCanvasResolution() {
         const c = canvas();
         if (state.aspect === '16:9') {
-            const h = state.resolution;
-            const w = Math.round((h * 16) / 9);
-            c.width = w;
-            c.height = h;
+            c.height = state.resolution;
+            c.width = Math.round((state.resolution * 16) / 9);
             els.canvasFrame.classList.add('aspect-16x9');
             els.canvasFrame.classList.remove('aspect-9x16');
         } else {
-            const w = state.resolution;
-            const h = Math.round((w * 16) / 9);
-            c.width = w;
-            c.height = h;
+            c.width = state.resolution;
+            c.height = Math.round((state.resolution * 16) / 9);
             els.canvasFrame.classList.add('aspect-9x16');
             els.canvasFrame.classList.remove('aspect-16x9');
         }
@@ -411,13 +573,12 @@
         initParticles();
     }
 
-    // Uniform scale factor relative to 720p base reference
     function getUiScale() {
         const c = canvas();
         return Math.min(c.width, c.height) / 720;
     }
 
-    // ---------- Frequency Analysis Helpers ----------
+    // ---------- Frequency Analysis ----------
     const RANGE_HZ = {
         'sub-bass': [20, 95],
         'bass': [20, 250],
@@ -431,59 +592,99 @@
         const sr = audioCtx ? audioCtx.sampleRate : 44100;
         const binCount = freqData.length;
         const hzPerBin = (sr / 2) / binCount;
-
         const startIdx = Math.max(0, Math.floor(minHz / hzPerBin));
         const endIdx = Math.min(binCount - 1, Math.max(startIdx + 2, Math.ceil(maxHz / hzPerBin)));
         const span = Math.max(1, endIdx - startIdx);
 
         const out = new Float32Array(count);
         for (let i = 0; i < count; i++) {
-            const t0 = startIdx + (i / count) * span;
-            const t1 = startIdx + ((i + 1) / count) * span;
-            const lo = Math.floor(t0);
-            const hi = Math.min(binCount - 1, Math.max(lo, Math.floor(t1)));
-            let sum = 0;
-            let n = 0;
-            for (let b = lo; b <= hi; b++) {
-                sum += freqData[b];
-                n++;
-            }
+            const lo = Math.floor(startIdx + (i / count) * span);
+            const hi = Math.min(binCount - 1, Math.max(lo, Math.floor(startIdx + ((i + 1) / count) * span)));
+            let sum = 0, n = 0;
+            for (let b = lo; b <= hi; b++) { sum += freqData[b]; n++; }
             const raw = n > 0 ? sum / (n * 255) : 0;
-            // Gentle perceptual boost for upper frequencies so treble stays lively
             const boost = rangeKey === 'treble' ? 1.45 : rangeKey === 'mid' ? 1.18 : 1.05;
             out[i] = Math.min(1, Math.pow(raw * boost, 1.12));
         }
         return out;
     }
 
-    function updateAudioMetrics() {
+    function updateAudioMetrics(dt) {
         if (analyser && state.isPlaying) {
             analyser.getByteFrequencyData(freqData);
             analyser.getByteTimeDomainData(timeData);
         } else {
-            // Soft ambient idle breathing pulse before playback starts
             const t = performance.now() * 0.002;
             for (let i = 0; i < freqData.length; i++) {
                 const wave = Math.sin(t + i * 0.11) * 0.5 + 0.5;
-                const falloff = Math.exp(-i / (freqData.length * 0.45));
-                freqData[i] = Math.floor(22 + wave * 34 * falloff);
+                freqData[i] = Math.floor((22 + wave * 34) * Math.exp(-i / (freqData.length * 0.45)));
             }
             for (let i = 0; i < timeData.length; i++) {
                 timeData[i] = Math.floor(128 + Math.sin(t * 2 + i * 0.08) * 14);
             }
         }
 
-        const bassSlice = sampleRangeBins('bass', 12);
-        const midSlice = sampleRangeBins('mid', 12);
-        const trebleSlice = sampleRangeBins('treble', 12);
-
         const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
-        state.bassEnergy = state.bassEnergy * 0.55 + avg(bassSlice) * 0.45;
-        state.midEnergy = state.midEnergy * 0.6 + avg(midSlice) * 0.4;
-        state.trebleEnergy = state.trebleEnergy * 0.5 + avg(trebleSlice) * 0.5;
+        state.prevBassEnergy = state.bassEnergy;
+        state.bassEnergy = state.bassEnergy * 0.55 + avg(sampleRangeBins('bass', 10)) * 0.45;
+        state.midEnergy = state.midEnergy * 0.6 + avg(sampleRangeBins('mid', 10)) * 0.4;
+        state.trebleEnergy = state.trebleEnergy * 0.5 + avg(sampleRangeBins('treble', 10)) * 0.5;
+
+        // Beat trigger impulse for Avee BeatTriggerAnim & Shake measures
+        const deltaBass = state.bassEnergy - state.prevBassEnergy;
+        if (deltaBass > 0.075 && state.bassEnergy > 0.25) {
+            state.beatTrigger = 1.0;
+        } else {
+            state.beatTrigger = Math.max(0, state.beatTrigger - dt * 4.5);
+        }
+        state.beatPulse = state.bassEnergy;
 
         els.bassPeakReadout.textContent = `B: ${Math.round(state.bassEnergy * 100)}%`;
         els.treblePeakReadout.textContent = `T: ${Math.round(state.trebleEnergy * 100)}%`;
+    }
+
+    // ---------- Exact Avee Player Measure Evaluator (13 Modes!) ----------
+    function evaluateMeasure(measureName, baseType = 'rot') {
+        if (!measureName || measureName === 'Nothing') return 0;
+        const b = state.bassEnergy;
+        const t = state.totalTime;
+        const tp = state.playTime;
+        let trackRatio = 0;
+        if (state.sourceMode === 'file' && isFinite(els.audioElement.duration) && els.audioElement.duration > 0) {
+            trackRatio = els.audioElement.currentTime / els.audioElement.duration;
+        } else {
+            trackRatio = (state.demoElapsed % state.demoDuration) / state.demoDuration;
+        }
+
+        switch (measureName) {
+            case 'Beat': return b;
+            case 'TotalTime': return (t * 0.22) % 1;
+            case 'TotalTimeBackward': return -((t * 0.22) % 1);
+            case 'TotalTimeWhenPlaying': return (tp * 0.22) % 1;
+            case 'TotalTimeAndBeat': return ((tp * 0.16) + b * 0.25);
+            case 'TrackPosition': return trackRatio;
+            case 'BeatRandomShake': return (Math.random() - 0.5) * 2 * Math.pow(b, 1.4);
+            case 'BeatCamShakeRotMore': return Math.sin(t * 14) * b * 1.4;
+            case 'BeatCamShakeRotLess': return Math.sin(t * 11) * b * 0.55;
+            case 'ConstantShakeRotMore': return Math.sin(t * 9) * 0.75 + Math.cos(t * 5.3) * 0.4;
+            case 'ConstantShakeRotLess': return Math.sin(t * 6.5) * 0.35;
+            case 'BeatTriggerAnim': return state.beatTrigger;
+            default: return 0;
+        }
+    }
+
+    function getLayerTransform(cfg, scale) {
+        const mPos = evaluateMeasure(cfg.measurePos, 'pos');
+        const mScale = evaluateMeasure(cfg.measureScale, 'scale');
+        const mRot = evaluateMeasure(cfg.measureRot, 'rot');
+
+        const tx = ((cfg.offsetX || 0) + (cfg.measurePos && cfg.measurePos !== 'Nothing' ? Math.sin(state.totalTime * 17) * mPos * 26 : 0)) * scale;
+        const ty = ((cfg.offsetY || 0) + (cfg.measurePos && cfg.measurePos !== 'Nothing' ? Math.cos(state.totalTime * 13) * mPos * 22 : 0)) * scale;
+        const sx = Math.max(0.15, (cfg.scaleX ?? cfg.scale ?? 1) * (1 + mScale * 0.22));
+        const sy = Math.max(0.15, (cfg.scaleY ?? cfg.scale ?? 1) * (1 + mScale * 0.22));
+        const speedRad = ((cfg.rotSpeed || cfg.rotationSpeed || 0) * Math.PI / 180) * state.playTime;
+        const rotRad = ((cfg.rotation || 0) * Math.PI) / 180 + speedRad + mRot * (cfg.measureRot && cfg.measureRot.includes('TotalTime') ? Math.PI * 2 : 0.28);
+        return { tx, ty, sx, sy, rotRad };
     }
 
     // ---------- Particle Engine ----------
@@ -491,11 +692,10 @@
     function initParticles() {
         const cfg = state.config.particles;
         const c = canvas();
-        const target = Math.max(0, Math.min(240, Number(cfg.count) || 0));
+        const cap = state.perfMode === 'eco' ? 40 : state.perfMode === 'balanced' ? 110 : 220;
+        const target = Math.max(0, Math.min(cap, Number(cfg.count) || 0));
         particles = [];
-        for (let i = 0; i < target; i++) {
-            particles.push(createParticle(c.width, c.height, true));
-        }
+        for (let i = 0; i < target; i++) particles.push(createParticle(c.width, c.height, true));
     }
 
     function createParticle(w, h, randomPos = false) {
@@ -503,92 +703,62 @@
         const angle = Math.random() * Math.PI * 2;
         if (dir === 'radial' || dir === 'hyperspace') {
             const dist = randomPos ? Math.random() * Math.max(w, h) * 0.6 : (10 + Math.random() * 45);
-            return {
-                x: w / 2 + Math.cos(angle) * dist,
-                y: h / 2 + Math.sin(angle) * dist,
-                angle,
-                dist,
-                speed: 0.4 + Math.random() * 1.1,
-                size: 0.5 + Math.random() * 1.1,
-                alpha: 0.25 + Math.random() * 0.7,
-            };
+            return { x: w / 2 + Math.cos(angle) * dist, y: h / 2 + Math.sin(angle) * dist, angle, dist, speed: 0.4 + Math.random() * 1.1, size: 0.5 + Math.random() * 1.1, alpha: 0.25 + Math.random() * 0.7 };
         }
-        return {
-            x: Math.random() * w,
-            y: randomPos ? Math.random() * h : (dir === 'down' ? -10 : h + 10),
-            vx: (Math.random() - 0.5) * 0.6,
-            speed: 0.5 + Math.random() * 1.0,
-            size: 0.5 + Math.random() * 1.1,
-            alpha: 0.25 + Math.random() * 0.7,
-        };
+        return { x: Math.random() * w, y: randomPos ? Math.random() * h : (dir === 'down' ? -10 : h + 10), vx: (Math.random() - 0.5) * 0.6, speed: 0.5 + Math.random() * 1.0, size: 0.5 + Math.random() * 1.1, alpha: 0.25 + Math.random() * 0.7 };
     }
 
     function drawParticles(dt, scale) {
         const cfg = state.config.particles;
         if (!cfg.visible || cfg.count <= 0) return;
-
         const c = canvas();
-        const w = c.width;
-        const h = c.height;
-        if (particles.length !== Number(cfg.count)) initParticles();
+        const w = c.width, h = c.height;
+        const cap = state.perfMode === 'eco' ? 40 : state.perfMode === 'balanced' ? 110 : 220;
+        const desired = Math.min(cap, Number(cfg.count) || 0);
+        if (particles.length !== desired) initParticles();
 
+        const tr = getLayerTransform(cfg, scale);
         const boost = 1 + state.bassEnergy * (cfg.beatBoost || 2.0);
         const moveScale = cfg.speed * boost * dt * 65 * scale;
+        const layerOpacity = cfg.opacity !== undefined ? cfg.opacity : 1;
 
         ctx.save();
+        ctx.globalCompositeOperation = cfg.blendMode || 'source-over';
+        ctx.translate(w / 2 + tr.tx, h / 2 + tr.ty);
+        ctx.rotate(tr.rotRad);
+        ctx.scale(tr.sx, tr.sy);
+        ctx.translate(-w / 2, -h / 2);
         ctx.fillStyle = cfg.color || '#67e8f9';
         ctx.shadowColor = cfg.color || '#67e8f9';
-        ctx.shadowBlur = (cfg.glow || 0) * scale;
+        ctx.shadowBlur = glowPx(cfg.glow || 0, scale);
 
         for (let i = 0; i < particles.length; i++) {
             const p = particles[i];
             if (cfg.direction === 'radial' || cfg.direction === 'hyperspace') {
                 const warp = cfg.direction === 'hyperspace' ? (1 + p.dist / (Math.max(w, h) * 0.45)) : 1;
                 p.dist += p.speed * moveScale * warp;
-                const prevX = p.x;
-                const prevY = p.y;
+                const prevX = p.x, prevY = p.y;
                 p.x = w / 2 + Math.cos(p.angle) * p.dist;
                 p.y = h / 2 + Math.sin(p.angle) * p.dist;
-
-                const maxDist = Math.hypot(w, h) * 0.58;
-                if (p.dist > maxDist) {
-                    particles[i] = createParticle(w, h, false);
-                    continue;
-                }
-
-                ctx.globalAlpha = Math.min(1, p.alpha * (0.4 + state.bassEnergy * 0.8));
+                if (p.dist > Math.hypot(w, h) * 0.58) { particles[i] = createParticle(w, h, false); continue; }
+                ctx.globalAlpha = layerOpacity * Math.min(1, p.alpha * (0.4 + state.bassEnergy * 0.8));
                 if (cfg.direction === 'hyperspace') {
                     ctx.strokeStyle = cfg.color || '#e0f2fe';
                     ctx.lineWidth = Math.max(1, cfg.size * p.size * 0.65 * scale);
-                    ctx.beginPath();
-                    ctx.moveTo(prevX, prevY);
-                    ctx.lineTo(p.x, p.y);
-                    ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(prevX, prevY); ctx.lineTo(p.x, p.y); ctx.stroke();
                 } else {
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(1, cfg.size * p.size * scale), 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, cfg.size * p.size * scale), 0, Math.PI * 2); ctx.fill();
                 }
             } else {
-                const dirSign = cfg.direction === 'down' ? 1 : -1;
-                p.y += dirSign * p.speed * moveScale;
+                p.y += (cfg.direction === 'down' ? 1 : -1) * p.speed * moveScale;
                 p.x += p.vx * moveScale * 0.4;
-                if (p.y < -20 || p.y > h + 20 || p.x < -20 || p.x > w + 20) {
-                    particles[i] = createParticle(w, h, false);
-                    continue;
-                }
-                ctx.globalAlpha = p.alpha;
+                if (p.y < -20 || p.y > h + 20 || p.x < -20 || p.x > w + 20) { particles[i] = createParticle(w, h, false); continue; }
+                ctx.globalAlpha = layerOpacity * p.alpha;
                 if (cfg.direction === 'down' && state.activePresetId === 'lofi_rain') {
-                    ctx.strokeStyle = cfg.color;
-                    ctx.lineWidth = Math.max(1, 1.4 * scale);
-                    ctx.beginPath();
-                    ctx.moveTo(p.x, p.y);
-                    ctx.lineTo(p.x + 2 * scale, p.y + 14 * p.size * scale);
-                    ctx.stroke();
+                    ctx.strokeStyle = cfg.color; ctx.lineWidth = Math.max(1, 1.4 * scale);
+                    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 2 * scale, p.y + 14 * p.size * scale); ctx.stroke();
                 } else {
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, Math.max(1, cfg.size * p.size * scale), 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, cfg.size * p.size * scale), 0, Math.PI * 2); ctx.fill();
                 }
             }
         }
@@ -601,10 +771,8 @@
         const iw = img.naturalWidth || img.width;
         const ih = img.naturalHeight || img.height;
         if (!iw || !ih) return;
-        const scale = Math.max(w / iw, h / ih);
-        const sw = iw * scale;
-        const sh = ih * scale;
-        ctx.drawImage(img, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh);
+        const s = Math.max(w / iw, h / ih);
+        ctx.drawImage(img, x + (w - iw * s) / 2, y + (h - ih * s) / 2, iw * s, ih * s);
     }
 
     function roundedRectPath(x, y, w, h, r) {
@@ -625,8 +793,7 @@
     function makeLayerStyle(layer, x1, y1, x2, y2, idx = 0, total = 1) {
         if (layer.colorMode === 'solid') return layer.color1;
         if (layer.colorMode === 'rainbow') {
-            const hue = (state.rainbowHue + (idx / Math.max(1, total)) * 360) % 360;
-            return `hsl(${hue}, 92%, 58%)`;
+            return `hsl(${(state.rainbowHue + (idx / Math.max(1, total)) * 360) % 360}, 92%, 58%)`;
         }
         const grad = ctx.createLinearGradient(x1, y1, x2, y2);
         grad.addColorStop(0, layer.color1);
@@ -634,26 +801,30 @@
         return grad;
     }
 
-    // ---------- Layer 1: Background & Special Atmosphere ----------
+    // ---------- Layer 1: Background & Special FX ----------
     function drawBackground(dt, scale) {
         const c = canvas();
-        const w = c.width;
-        const h = c.height;
+        const w = c.width, h = c.height;
         const bg = state.config.background;
-
         ctx.fillStyle = '#050811';
         ctx.fillRect(0, 0, w, h);
-
         if (!bg.visible) return;
 
+        const tr = getLayerTransform(bg, scale);
         const zoom = 1 + state.bassEnergy * (bg.beatZoom || 0);
         ctx.save();
-        ctx.translate(w / 2, h / 2);
-        ctx.scale(zoom, zoom);
+        ctx.globalCompositeOperation = bg.blendMode || 'source-over';
+        ctx.globalAlpha = bg.opacity !== undefined ? bg.opacity : 1;
+        ctx.translate(w / 2 + tr.tx, h / 2 + tr.ty);
+        ctx.rotate(tr.rotRad);
+        ctx.scale(tr.sx * zoom, tr.sy * zoom);
         ctx.translate(-w / 2, -h / 2);
 
         if (state.images.background) {
-            ctx.filter = bg.blur > 0 ? `blur(${bg.blur * scale}px)` : 'none';
+            // Skip expensive ctx.filter blur on Eco mobile mode for huge FPS boost!
+            if (bg.blur > 0 && state.perfMode !== 'eco') {
+                ctx.filter = `blur(${(bg.blur * (state.perfMode === 'balanced' ? 0.6 : 1)) * scale}px)`;
+            }
             drawCoverImage(state.images.background, -24, -24, w + 48, h + 48);
             ctx.filter = 'none';
             ctx.fillStyle = `rgba(0, 0, 0, ${bg.dim})`;
@@ -664,8 +835,6 @@
             grad.addColorStop(1, bg.color2);
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
-
-            // Ambient reactive center glow
             const glowR = Math.max(w, h) * (0.38 + state.bassEnergy * 0.14);
             const rg = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, glowR);
             rg.addColorStop(0, bg.glowColor + '44');
@@ -673,155 +842,119 @@
             ctx.fillStyle = rg;
             ctx.fillRect(0, 0, w, h);
         }
-
         ctx.restore();
 
-        // Optional Preset Special Effects
         const fx = state.config.specialEffect;
-        if (fx === 'grid' || bg.showGrid) {
-            drawSynthwaveGrid(dt, scale, bg.gridColor || '#ec4899');
-        }
+        if (fx === 'grid' || bg.showGrid) drawSynthwaveGrid(dt, scale, bg.gridColor || '#ec4899');
         if (fx === 'fireIce') {
             ctx.save();
             const gL = ctx.createRadialGradient(w * 0.25, h * 0.5, 10, w * 0.25, h * 0.5, w * 0.4);
             gL.addColorStop(0, `rgba(249, 115, 22, ${0.18 + state.bassEnergy * 0.16})`);
             gL.addColorStop(1, 'transparent');
-            ctx.fillStyle = gL;
-            ctx.fillRect(0, 0, w / 2, h);
-
+            ctx.fillStyle = gL; ctx.fillRect(0, 0, w / 2, h);
             const gR = ctx.createRadialGradient(w * 0.75, h * 0.5, 10, w * 0.75, h * 0.5, w * 0.4);
             gR.addColorStop(0, `rgba(6, 182, 212, ${0.18 + state.trebleEnergy * 0.18})`);
             gR.addColorStop(1, 'transparent');
-            ctx.fillStyle = gR;
-            ctx.fillRect(w / 2, 0, w / 2, h);
+            ctx.fillStyle = gR; ctx.fillRect(w / 2, 0, w / 2, h);
             ctx.restore();
         }
-        if (fx === 'bassFlash' && state.bassEnergy > 0.35) {
+        if ((fx === 'bassFlash' || fx === 'vignettePulse') && state.bassEnergy > 0.34) {
             ctx.save();
-            const alpha = Math.min(0.28, (state.bassEnergy - 0.35) * 0.48);
+            const alpha = Math.min(0.28, (state.bassEnergy - 0.34) * 0.46);
             const flash = ctx.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.65);
-            flash.addColorStop(0, `rgba(255, 120, 40, ${alpha})`);
+            flash.addColorStop(0, fx === 'vignettePulse' ? `rgba(220, 38, 38, ${alpha})` : `rgba(255, 120, 40, ${alpha})`);
             flash.addColorStop(1, 'transparent');
-            ctx.fillStyle = flash;
-            ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = flash; ctx.fillRect(0, 0, w, h);
             ctx.restore();
         }
-        if (fx === 'radarSweep') {
-            drawRadarSweep(dt, scale);
+        if (fx === 'neonTunnel') {
+            ctx.save();
+            const cx = w / 2, cy = h / 2;
+            const maxR = Math.hypot(w, h) * 0.5;
+            for (let i = 0; i < 6; i++) {
+                const p = ((state.totalTime * 0.45 + i / 6) % 1);
+                const r = p * maxR * (1 + state.bassEnergy * 0.08);
+                ctx.strokeStyle = i % 2 === 0 ? 'rgba(236, 72, 153, 0.32)' : 'rgba(34, 211, 238, 0.32)';
+                ctx.lineWidth = Math.max(1.5, 4 * p * scale);
+                ctx.globalAlpha = (1 - p) * 0.7;
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.restore();
         }
-        if (fx === 'goldFrame') {
-            drawGoldFrame(scale);
-        }
+        if (fx === 'radarSweep') drawRadarSweep(dt, scale);
+        if (fx === 'goldFrame') drawGoldFrame(scale);
     }
 
     function drawSynthwaveGrid(dt, scale, color) {
         const c = canvas();
-        const w = c.width;
-        const h = c.height;
-        const horizonY = h * 0.56;
+        const w = c.width, h = c.height, horizonY = h * 0.56;
         state.gridOffset = (state.gridOffset + dt * (0.45 + state.bassEnergy * 0.9)) % 1;
-
         ctx.save();
         ctx.strokeStyle = color;
         ctx.shadowColor = color;
-        ctx.shadowBlur = 8 * scale;
-        ctx.globalAlpha = 0.55;
+        ctx.shadowBlur = glowPx(8, scale);
+        ctx.globalAlpha = 0.52;
         ctx.lineWidth = Math.max(1, 1.5 * scale);
-
-        // Vertical perspective rays
         for (let i = -10; i <= 10; i++) {
-            ctx.beginPath();
-            ctx.moveTo(w / 2 + i * (w * 0.03), horizonY);
-            ctx.lineTo(w / 2 + i * (w * 0.16), h);
-            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(w / 2 + i * (w * 0.03), horizonY); ctx.lineTo(w / 2 + i * (w * 0.16), h); ctx.stroke();
         }
-        // Horizontal scrolling depth lines
         for (let i = 0; i < 10; i++) {
             const p = (i + state.gridOffset) / 10;
             const y = horizonY + Math.pow(p, 2.2) * (h - horizonY);
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(w, y);
-            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
         }
         ctx.restore();
     }
 
     function drawRadarSweep(dt, scale) {
         const c = canvas();
-        const cx = c.width / 2;
-        const cy = c.height / 2;
-        const maxR = Math.min(c.width, c.height) * 0.4;
+        const cx = c.width / 2, cy = c.height / 2, maxR = Math.min(c.width, c.height) * 0.4;
         state.radarAngle = (state.radarAngle + dt * (1.2 + state.bassEnergy * 1.1)) % (Math.PI * 2);
-
         ctx.save();
         ctx.strokeStyle = 'rgba(34, 197, 94, 0.28)';
         ctx.lineWidth = Math.max(1, 1.5 * scale);
-        for (let r = 1; r <= 4; r++) {
-            ctx.beginPath();
-            ctx.arc(cx, cy, (maxR / 4) * r, 0, Math.PI * 2);
-            ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.moveTo(cx - maxR, cy);
-        ctx.lineTo(cx + maxR, cy);
-        ctx.moveTo(cx, cy - maxR);
-        ctx.lineTo(cx, cy + maxR);
-        ctx.stroke();
-
-        // Sweep wedge
-        ctx.translate(cx, cy);
-        ctx.rotate(state.radarAngle);
-        const sweepGrad = ctx.createLinearGradient(0, 0, maxR, -maxR * 0.45);
-        sweepGrad.addColorStop(0, 'rgba(74, 222, 128, 0.45)');
-        sweepGrad.addColorStop(1, 'rgba(74, 222, 128, 0)');
-        ctx.fillStyle = sweepGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, maxR, -0.45, 0);
-        ctx.closePath();
-        ctx.fill();
+        for (let r = 1; r <= 4; r++) { ctx.beginPath(); ctx.arc(cx, cy, (maxR / 4) * r, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy); ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR); ctx.stroke();
+        ctx.translate(cx, cy); ctx.rotate(state.radarAngle);
+        const sg = ctx.createLinearGradient(0, 0, maxR, -maxR * 0.45);
+        sg.addColorStop(0, 'rgba(74, 222, 128, 0.42)'); sg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, maxR, -0.45, 0); ctx.closePath(); ctx.fill();
         ctx.restore();
     }
 
     function drawGoldFrame(scale) {
         const c = canvas();
-        const pad = 28 * scale;
-        const pulse = state.bassEnergy * 6 * scale;
+        const pad = 28 * scale, pulse = state.bassEnergy * 6 * scale;
         ctx.save();
         const grad = ctx.createLinearGradient(0, 0, c.width, c.height);
-        grad.addColorStop(0, '#b45309');
-        grad.addColorStop(0.5, '#fef08a');
-        grad.addColorStop(1, '#d97706');
+        grad.addColorStop(0, '#b45309'); grad.addColorStop(0.5, '#fef08a'); grad.addColorStop(1, '#d97706');
         ctx.strokeStyle = grad;
         ctx.lineWidth = (3 + pulse * 0.35) * scale;
-        ctx.shadowColor = '#f59e0b';
-        ctx.shadowBlur = (10 + pulse * 2) * scale;
+        ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = glowPx(14 + pulse * 2, scale);
         ctx.strokeRect(pad, pad, c.width - pad * 2, c.height - pad * 2);
         ctx.lineWidth = 1.2 * scale;
         ctx.strokeRect(pad + 10 * scale, pad + 10 * scale, c.width - (pad + 10 * scale) * 2, c.height - (pad + 10 * scale) * 2);
         ctx.restore();
     }
 
-    // ---------- Layer 2 & 3: Spectrum Renderers (Bass & Treble) ----------
+    // ---------- Layers 2 & 3: Bass & Treble Spectrums ----------
     function drawSpectrumLayer(layer, layerKey, scale) {
         if (!layer.visible) return;
         const c = canvas();
-        const w = c.width;
-        const h = c.height;
-        const cx = w / 2 + (layer.offsetX || 0) * scale;
-        const cy = h / 2 + (layer.offsetY || 0) * scale;
-        const count = Math.max(16, Math.min(256, Math.round(layer.barCount || 64)));
+        const w = c.width, h = c.height;
+        const tr = getLayerTransform(layer, scale);
+        const maxBars = state.perfMode === 'eco' ? 96 : 256;
+        const count = Math.max(16, Math.min(maxBars, Math.round(layer.barCount || 64)));
         const values = sampleRangeBins(layer.range || 'bass', count);
         const energy = layer.range === 'treble' ? state.trebleEnergy : state.bassEnergy;
 
         ctx.save();
+        ctx.globalCompositeOperation = layer.blendMode || 'source-over';
         ctx.globalAlpha = layer.opacity !== undefined ? layer.opacity : 1;
-        ctx.translate(cx, cy);
-        ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
-        ctx.scale(layer.scale || 1, layer.scale || 1);
+        ctx.translate(w / 2 + tr.tx, h / 2 + tr.ty);
+        ctx.rotate(tr.rotRad);
+        ctx.scale(tr.sx, tr.sy);
 
-        // Special clip handling for Fire & Ice split halves
         const isFireIce = state.config.specialEffect === 'fireIce';
         if (isFireIce && layer.mode === 'ring') {
             ctx.save();
@@ -834,11 +967,10 @@
         const fillImg = layerKey === 'bass'
             ? (state.images.bassBarFill || defaultBarTexture)
             : (state.images.trebleBarFill || defaultBarTexture);
-
         const useImageMask = layer.colorMode === 'image' && fillImg;
 
         ctx.shadowColor = layer.color1 || '#22d3ee';
-        ctx.shadowBlur = (layer.glow || 0) * scale;
+        ctx.shadowBlur = glowPx(layer.glow || 0, scale);
 
         const rBase = ((layer.radius || 130) + energy * 18) * scale;
         const amp = (layer.amplitude || 140) * scale;
@@ -846,107 +978,72 @@
         const cr = (layer.cornerRadius || 0) * scale;
 
         switch (layer.mode) {
-            case 'ring':
-            case 'mirrorRing':
-            case 'spikes':
-            case 'dotsRing':
-            case 'prism':
-            case 'radar':
-                drawRadialMode(layer, values, rBase, amp, bw, cr, useImageMask, fillImg, scale);
-                break;
+            case 'ring': case 'mirrorRing': case 'spikes': case 'dotsRing': case 'prism': case 'radar':
+                drawRadialMode(layer, values, rBase, amp, bw, cr, useImageMask, fillImg, scale); break;
             case 'halfCircle':
-                drawHalfCircleMode(layer, values, rBase, amp, bw, cr, scale);
-                break;
+                drawHalfCircleMode(layer, values, rBase, amp, bw, cr, scale); break;
             case 'segmentedBars':
-                drawLinearMode(layer, values, amp, bw, cr, true, useImageMask, fillImg, scale);
-                break;
+                drawLinearMode(layer, values, amp, bw, cr, true, useImageMask, fillImg, scale); break;
             case 'oscilloscope':
-                drawOscilloscopeMode(layer, amp, bw, scale);
-                break;
+                drawOscilloscopeMode(layer, amp, bw, scale); break;
             case 'auroraWave':
-                drawAuroraMode(layer, values, amp, scale);
-                break;
+                drawAuroraMode(layer, values, amp, scale); break;
             case 'helix':
-                drawHelixMode(layer, values, amp, bw, scale);
-                break;
+                drawHelixMode(layer, values, amp, bw, scale); break;
             case 'woofer':
-                drawWooferMode(layer, values, rBase, amp, bw, energy, scale);
-                break;
+                drawWooferMode(layer, values, rBase, amp, bw, energy, scale); break;
             case 'vortex':
-                drawVortexMode(layer, values, rBase, amp, bw, scale);
-                break;
+                drawVortexMode(layer, values, rBase, amp, bw, scale); break;
+            case 'wingedHalo':
+                drawWingedHaloMode(layer, values, rBase, amp, bw, energy, scale); break;
+            case 'twinRings':
+                drawTwinCirclesMode(layer, values, rBase, amp, bw, energy, scale, 'dots'); break;
+            case 'twinBars':
+                drawTwinCirclesMode(layer, values, rBase, amp, bw, energy, scale, 'bars'); break;
+            case 'twinSpikes':
+                drawTwinCirclesMode(layer, values, rBase, amp, bw, energy, scale, 'spikes'); break;
+            case 'twinCatEars':
+                drawTwinCatEarsMode(layer, values, rBase, amp, bw, energy, scale); break;
+            case 'catEars':
+                drawCatEarsSingle(layer, values, rBase, amp, bw, energy, scale); break;
             case 'linearBars':
             default:
-                drawLinearMode(layer, values, amp, bw, cr, false, useImageMask, fillImg, scale);
-                break;
+                drawLinearMode(layer, values, amp, bw, cr, false, useImageMask, fillImg, scale); break;
         }
 
-        if (isFireIce && layer.mode === 'ring') {
-            ctx.restore();
-        }
+        if (isFireIce && layer.mode === 'ring') ctx.restore();
         ctx.restore();
     }
 
     function drawRadialMode(layer, values, rBase, amp, bw, cr, useImageMask, fillImg, scale) {
-        const count = values.length;
-        const step = (Math.PI * 2) / count;
-
+        const count = values.length, step = (Math.PI * 2) / count;
         if (useImageMask) {
-            ctx.save();
-            ctx.beginPath();
+            ctx.save(); ctx.beginPath();
             for (let i = 0; i < count; i++) {
-                const v = values[i];
-                const barLen = Math.max(4 * scale, v * amp);
-                const angle = i * step - Math.PI / 2;
-                ctx.save();
-                ctx.rotate(angle);
-                ctx.rect(rBase, -bw / 2, barLen, bw);
-                ctx.restore();
+                const len = Math.max(4 * scale, values[i] * amp);
+                ctx.save(); ctx.rotate(i * step - Math.PI / 2); ctx.rect(rBase, -bw / 2, len, bw); ctx.restore();
             }
             ctx.clip();
             const span = (rBase + amp) * 2;
             drawCoverImage(fillImg, -span / 2, -span / 2, span, span);
-            ctx.restore();
-            return;
+            ctx.restore(); return;
         }
-
         for (let i = 0; i < count; i++) {
-            const v = values[i];
-            const barLen = Math.max(3 * scale, v * amp);
-            const angle = i * step - Math.PI / 2;
+            const v = values[i], len = Math.max(3 * scale, v * amp);
             const style = makeLayerStyle(layer, rBase, 0, rBase + amp, 0, i, count);
-
-            ctx.save();
-            ctx.rotate(angle);
+            ctx.save(); ctx.rotate(i * step - Math.PI / 2);
             ctx.fillStyle = style;
-            ctx.strokeStyle = style;
-
             if (layer.mode === 'dotsRing') {
-                const dotR = Math.max(1.8 * scale, bw * (0.45 + v * 0.55));
-                ctx.beginPath();
-                ctx.arc(rBase + barLen, 0, dotR, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.beginPath(); ctx.arc(rBase + len, 0, Math.max(1.8 * scale, bw * (0.45 + v * 0.55)), 0, Math.PI * 2); ctx.fill();
             } else if (layer.mode === 'spikes' || layer.mode === 'prism') {
-                const halfW = layer.mode === 'prism' ? bw * 0.85 : bw * 0.55;
-                ctx.beginPath();
-                ctx.moveTo(rBase, -halfW);
-                ctx.lineTo(rBase + barLen, 0);
-                ctx.lineTo(rBase, halfW);
-                ctx.closePath();
-                ctx.fill();
+                const hw = layer.mode === 'prism' ? bw * 0.85 : bw * 0.55;
+                ctx.beginPath(); ctx.moveTo(rBase, -hw); ctx.lineTo(rBase + len, 0); ctx.lineTo(rBase, hw); ctx.closePath(); ctx.fill();
             } else if (layer.mode === 'radar') {
-                if (v > 0.25) {
-                    ctx.beginPath();
-                    ctx.arc(v * rBase, 0, Math.max(2 * scale, bw * v), 0, Math.PI * 2);
-                    ctx.fill();
-                }
+                if (v > 0.25) { ctx.beginPath(); ctx.arc(v * rBase, 0, Math.max(2 * scale, bw * v), 0, Math.PI * 2); ctx.fill(); }
             } else if (layer.mode === 'mirrorRing') {
-                const inward = barLen * 0.42;
-                roundedRectPath(rBase - inward, -bw / 2, barLen + inward, bw, cr);
-                ctx.fill();
+                const inw = len * 0.42; roundedRectPath(rBase - inw, -bw / 2, len + inw, bw, cr); ctx.fill();
             } else {
-                roundedRectPath(rBase, -bw / 2, barLen, bw, cr);
-                ctx.fill();
+                roundedRectPath(rBase, -bw / 2, len, bw, cr); ctx.fill();
             }
             ctx.restore();
         }
@@ -955,346 +1052,340 @@
     function drawHalfCircleMode(layer, values, rBase, amp, bw, cr, scale) {
         const count = values.length;
         for (let i = 0; i < count; i++) {
-            const v = values[i];
-            const barLen = Math.max(4 * scale, v * amp);
-            const angle = Math.PI + (i / Math.max(1, count - 1)) * Math.PI;
-            ctx.save();
-            ctx.rotate(angle);
+            const len = Math.max(4 * scale, values[i] * amp);
+            ctx.save(); ctx.rotate(Math.PI + (i / Math.max(1, count - 1)) * Math.PI);
             ctx.fillStyle = makeLayerStyle(layer, rBase, 0, rBase + amp, 0, i, count);
-            roundedRectPath(rBase, -bw / 2, barLen, bw, cr);
-            ctx.fill();
-            ctx.restore();
+            roundedRectPath(rBase, -bw / 2, len, bw, cr); ctx.fill(); ctx.restore();
         }
     }
 
     function drawLinearMode(layer, values, amp, bw, cr, segmented, useImageMask, fillImg, scale) {
-        const count = values.length;
-        const gap = Math.max(1, (layer.barGap || 3) * scale);
-        const totalW = count * (bw + gap) - gap;
-        const startX = -totalW / 2;
-
-        const barRects = [];
+        const count = values.length, gap = Math.max(1, (layer.barGap || 3) * scale);
+        const totalW = count * (bw + gap) - gap, startX = -totalW / 2;
+        const bars = [];
         for (let i = 0; i < count; i++) {
-            const v = values[i];
-            const barH = Math.max(3 * scale, v * amp);
+            const h = Math.max(3 * scale, values[i] * amp);
             const x = startX + i * (bw + gap);
-            let y = -barH;
-            let h = barH;
-            if (layer.mirror === 'down') {
-                y = 0;
-            } else if (layer.mirror === 'both') {
-                y = -barH / 2;
-            }
-            barRects.push({ x, y, w: bw, h, v, i });
+            const y = layer.mirror === 'down' ? 0 : layer.mirror === 'both' ? -h / 2 : -h;
+            bars.push({ x, y, w: bw, h, i });
         }
-
         if (useImageMask) {
-            ctx.save();
-            ctx.beginPath();
-            for (const b of barRects) {
-                const rad = Math.min(cr, b.w / 2, b.h / 2);
-                ctx.moveTo(b.x + rad, b.y);
-                ctx.lineTo(b.x + b.w - rad, b.y);
-                ctx.quadraticCurveTo(b.x + b.w, b.y, b.x + b.w, b.y + rad);
-                ctx.lineTo(b.x + b.w, b.y + b.h - rad);
-                ctx.quadraticCurveTo(b.x + b.w, b.y + b.h, b.x + b.w - rad, b.y + b.h);
-                ctx.lineTo(b.x + rad, b.y + b.h);
-                ctx.quadraticCurveTo(b.x, b.y + b.h, b.x, b.y + b.h - rad);
-                ctx.lineTo(b.x, b.y + rad);
-                ctx.quadraticCurveTo(b.x, b.y, b.x + rad, b.y);
-            }
-            ctx.clip();
-            drawCoverImage(fillImg, startX, -amp, totalW, amp * 2);
-            ctx.restore();
-            return;
+            ctx.save(); ctx.beginPath();
+            for (const b of bars) ctx.rect(b.x, b.y, b.w, b.h);
+            ctx.clip(); drawCoverImage(fillImg, startX, -amp, totalW, amp * 2); ctx.restore(); return;
         }
-
-        for (const b of barRects) {
+        for (const b of bars) {
             ctx.fillStyle = makeLayerStyle(layer, b.x, b.y + b.h, b.x, b.y, b.i, count);
             if (segmented) {
-                const segH = Math.max(4 * scale, 9 * scale);
-                const segGap = Math.max(2 * scale, 4 * scale);
-                const segCount = Math.max(1, Math.floor(b.h / (segH + segGap)));
-                for (let s = 0; s < segCount; s++) {
+                const segH = Math.max(4 * scale, 9 * scale), segGap = Math.max(2 * scale, 4 * scale);
+                const n = Math.max(1, Math.floor(b.h / (segH + segGap)));
+                for (let s = 0; s < n; s++) {
                     const sy = b.y + b.h - (s + 1) * (segH + segGap) + segGap;
-                    if (layer.colorMode === 'rainbow') {
-                        const hue = (state.rainbowHue + (b.i / count) * 300 + s * 10) % 360;
-                        ctx.fillStyle = `hsl(${hue}, 95%, 56%)`;
-                    }
-                    roundedRectPath(b.x, sy, b.w, segH, cr);
-                    ctx.fill();
+                    if (layer.colorMode === 'rainbow') ctx.fillStyle = `hsl(${(state.rainbowHue + (b.i / count) * 300 + s * 10) % 360}, 95%, 56%)`;
+                    roundedRectPath(b.x, sy, b.w, segH, cr); ctx.fill();
                 }
             } else {
-                roundedRectPath(b.x, b.y, b.w, b.h, cr);
-                ctx.fill();
+                roundedRectPath(b.x, b.y, b.w, b.h, cr); ctx.fill();
             }
         }
     }
 
     function drawOscilloscopeMode(layer, amp, bw, scale) {
-        const c = canvas();
-        const spanW = c.width * 0.88;
-        const startX = -spanW / 2;
+        const spanW = canvas().width * 0.88, startX = -spanW / 2;
         const len = Math.min(timeData.length, Math.max(48, layer.barCount || 128));
-
         ctx.beginPath();
         ctx.strokeStyle = makeLayerStyle(layer, startX, 0, startX + spanW, 0, 0, 1);
-        ctx.lineWidth = Math.max(1.5 * scale, bw);
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-
+        ctx.lineWidth = Math.max(1.5 * scale, bw); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
         for (let i = 0; i < len; i++) {
             const idx = Math.floor((i / len) * timeData.length);
-            const sample = (timeData[idx] - 128) / 128;
             const x = startX + (i / (len - 1)) * spanW;
-            const y = sample * amp;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+            const y = ((timeData[idx] - 128) / 128) * amp;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.stroke();
     }
 
     function drawAuroraMode(layer, values, amp, scale) {
-        const c = canvas();
-        const spanW = c.width * 1.04;
-        const startX = -spanW / 2;
-        const bottomY = c.height * 0.48;
-        const pts = [];
-        for (let i = 0; i < values.length; i++) {
-            pts.push({
-                x: startX + (i / Math.max(1, values.length - 1)) * spanW,
-                y: -values[i] * amp,
-            });
-        }
-
-        ctx.beginPath();
-        ctx.moveTo(startX, bottomY);
-        ctx.lineTo(pts[0].x, pts[0].y);
+        const c = canvas(), spanW = c.width * 1.04, startX = -spanW / 2, bottomY = c.height * 0.48;
+        const pts = values.map((v, i) => ({ x: startX + (i / Math.max(1, values.length - 1)) * spanW, y: -v * amp }));
+        ctx.beginPath(); ctx.moveTo(startX, bottomY); ctx.lineTo(pts[0].x, pts[0].y);
         for (let i = 0; i < pts.length - 1; i++) {
-            const mx = (pts[i].x + pts[i + 1].x) / 2;
-            const my = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
         }
-        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        ctx.lineTo(startX + spanW, bottomY);
-        ctx.closePath();
-
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y); ctx.lineTo(startX + spanW, bottomY); ctx.closePath();
         ctx.fillStyle = makeLayerStyle(layer, startX, -amp, startX + spanW, bottomY * 0.4, 0, 1);
-        ctx.fill();
-        ctx.strokeStyle = layer.color1;
-        ctx.lineWidth = Math.max(1.5, 2.5 * scale);
-        ctx.stroke();
+        ctx.fill(); ctx.strokeStyle = layer.color1; ctx.lineWidth = Math.max(1.5, 2.5 * scale); ctx.stroke();
     }
 
     function drawHelixMode(layer, values, amp, bw, scale) {
-        const c = canvas();
-        const spanW = c.width * 0.78;
-        const startX = -spanW / 2;
-        const t = performance.now() * 0.0025;
-        const count = values.length;
-
-        ctx.strokeStyle = makeLayerStyle(layer, startX, 0, startX + spanW, 0, 0, 1);
-        ctx.lineWidth = Math.max(1.5, bw * 0.65);
-
-        for (let i = 0; i < count; i++) {
-            const p = i / Math.max(1, count - 1);
+        const spanW = canvas().width * 0.78, startX = -spanW / 2, t = state.totalTime * 2.5;
+        for (let i = 0; i < values.length; i++) {
+            const p = i / Math.max(1, values.length - 1);
             const x = startX + p * spanW;
             const y = Math.sin(p * Math.PI * 4 + t) * (35 * scale + values[i] * amp);
-            ctx.fillStyle = makeLayerStyle(layer, startX, 0, startX + spanW, 0, i, count);
-            ctx.beginPath();
-            ctx.arc(x, y, Math.max(2 * scale, bw * (0.45 + values[i] * 0.6)), 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillStyle = makeLayerStyle(layer, startX, 0, startX + spanW, 0, i, values.length);
+            ctx.beginPath(); ctx.arc(x, y, Math.max(2 * scale, bw * (0.45 + values[i] * 0.6)), 0, Math.PI * 2); ctx.fill();
         }
     }
 
     function drawWooferMode(layer, values, rBase, amp, bw, energy, scale) {
-        // Concentric pulsing speaker cone rings
-        const ringCount = 5;
-        for (let i = 0; i < ringCount; i++) {
+        for (let i = 0; i < 5; i++) {
             const r = rBase + i * (18 * scale) + energy * (i + 1) * (10 * scale);
-            ctx.beginPath();
-            ctx.arc(0, 0, r, 0, Math.PI * 2);
-            ctx.strokeStyle = makeLayerStyle(layer, -r, 0, r, 0, i, ringCount);
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.strokeStyle = makeLayerStyle(layer, -r, 0, r, 0, i, 5);
             ctx.lineWidth = Math.max(2 * scale, (6 - i) * scale * (0.8 + energy * 0.5));
-            ctx.globalAlpha = (layer.opacity || 0.9) * (1 - i * 0.16);
-            ctx.stroke();
+            ctx.globalAlpha = (layer.opacity || 0.9) * (1 - i * 0.16); ctx.stroke();
         }
         ctx.globalAlpha = layer.opacity || 0.95;
-        // Short radial accent bars
         drawRadialMode({ ...layer, mode: 'ring' }, values, rBase + 10 * scale, amp * 0.55, bw, 4 * scale, false, null, scale);
     }
 
     function drawVortexMode(layer, values, rBase, amp, bw, scale) {
-        const count = values.length;
-        const spin = performance.now() * 0.0007;
-        for (let i = 0; i < count; i++) {
-            const v = values[i];
-            const angle = i * 0.34 + spin;
-            const r = rBase * 0.55 + (i / count) * amp * 1.15 + v * 36 * scale;
-            const x = Math.cos(angle) * r;
-            const y = Math.sin(angle) * r;
-            ctx.fillStyle = makeLayerStyle(layer, -r, -r, r, r, i, count);
-            ctx.beginPath();
-            ctx.arc(x, y, Math.max(1.8 * scale, bw * (0.4 + v * 0.95)), 0, Math.PI * 2);
-            ctx.fill();
+        const spin = state.totalTime * 0.7;
+        for (let i = 0; i < values.length; i++) {
+            const v = values[i], angle = i * 0.34 + spin;
+            const r = rBase * 0.55 + (i / values.length) * amp * 1.15 + v * 36 * scale;
+            ctx.fillStyle = makeLayerStyle(layer, -r, -r, r, r, i, values.length);
+            ctx.beginPath(); ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r, Math.max(1.8 * scale, bw * (0.4 + v * 0.95)), 0, Math.PI * 2); ctx.fill();
         }
     }
 
-    // ---------- Layer 4: Center Logo / Cover Art ----------
+    function drawWingedHaloMode(layer, values, rBase, amp, bw, energy, scale) {
+        const w = canvas().width;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.25)'; ctx.lineWidth = Math.max(1.5, 2 * scale);
+        ctx.beginPath(); ctx.arc(0, 0, rBase * 1.14, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.strokeStyle = layer.color1 || '#ffffff'; ctx.shadowColor = layer.color2 || '#fde68a';
+        ctx.shadowBlur = glowPx(16, scale); ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+        ctx.beginPath(); ctx.arc(0, 0, rBase, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, rBase, Math.PI * 0.58, Math.PI * 1.42); ctx.stroke();
+
+        [-1, 1].forEach(side => {
+            ctx.save(); ctx.rotate(side === -1 ? -Math.PI * 0.68 : -Math.PI * 0.32);
+            const wingLen = amp * 0.72 + energy * amp * 0.85, wingSpread = (20 + energy * 18) * scale;
+            const wg = ctx.createLinearGradient(rBase - 30 * scale, 0, rBase + wingLen, 0);
+            wg.addColorStop(0, '#ffffff'); wg.addColorStop(0.55, layer.color2 || '#fde68a'); wg.addColorStop(1, 'rgba(251,191,36,0)');
+            ctx.fillStyle = wg; ctx.shadowBlur = glowPx(28, scale);
+            ctx.beginPath(); ctx.moveTo(rBase - 26 * scale, 0);
+            ctx.quadraticCurveTo(rBase + wingLen * 0.3, -wingSpread, rBase + wingLen, 0);
+            ctx.quadraticCurveTo(rBase + wingLen * 0.3, wingSpread, rBase - 26 * scale, 0);
+            ctx.closePath(); ctx.fill(); ctx.restore();
+        });
+
+        const lowerCount = 24;
+        for (let i = 0; i < lowerCount; i++) {
+            const v = values[Math.floor((i / lowerCount) * values.length)];
+            const ao = 0.28 + (i / (lowerCount - 1)) * 1.05;
+            [-1, 1].forEach(side => {
+                const ang = Math.PI / 2 + side * ao;
+                const barH = Math.max(2 * scale, Math.pow(v, 1.35) * 44 * scale);
+                ctx.save(); ctx.translate(Math.cos(ang) * rBase, Math.sin(ang) * rBase); ctx.rotate(ang);
+                ctx.fillStyle = '#ffffff'; ctx.shadowBlur = glowPx(10 + v * 20, scale);
+                roundedRectPath(-barH * 0.55, -bw * 0.45, barH * 1.1, bw * 0.9, bw * 0.4); ctx.fill(); ctx.restore();
+            });
+        }
+
+        const sideX = w * 0.42;
+        for (let i = 0; i < 12; i++) {
+            const barH = (24 + values[i % values.length] * 170) * scale;
+            const off = (i - 5.5) * (9 * scale);
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.38)'; ctx.shadowBlur = 0;
+            roundedRectPath(-sideX + off, -barH / 2, 4 * scale, barH, 2 * scale); ctx.fill();
+            roundedRectPath(sideX + off, -barH / 2, 4 * scale, barH, 2 * scale); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawTwinCirclesMode(layer, values, rBase, amp, bw, energy, scale, styleType) {
+        const c = canvas(), isVert = c.height > c.width;
+        const sx = isVert ? 0 : Math.min(c.width * 0.285, 345 * scale);
+        const sy = isVert ? Math.min(c.height * 0.24, 300 * scale) : 0;
+        const dotCount = Math.max(32, Math.min(84, values.length));
+        const pulseR = rBase * (isVert ? 0.84 : 0.94) + energy * 16 * scale;
+
+        [-1, 1].forEach(side => {
+            ctx.save(); ctx.translate(side * sx, side * sy);
+            ctx.shadowBlur = glowPx(layer.glow || 16, scale);
+            for (let i = 0; i < dotCount; i++) {
+                const angle = (i / dotCount) * Math.PI * 2;
+                const sideAlign = Math.cos(angle) * side;
+                const barLen = values[i % values.length] * amp * (0.25 + Math.max(0, sideAlign * 0.85 + 0.15) * 1.15);
+                ctx.save(); ctx.rotate(angle);
+                const col = makeLayerStyle(layer, pulseR, 0, pulseR + amp, 0, i, dotCount);
+                ctx.fillStyle = col;
+                const dotR = Math.max(2.4 * scale, bw * 0.54);
+                if (styleType === 'dots') {
+                    ctx.beginPath(); ctx.arc(pulseR, 0, dotR, 0, Math.PI * 2); ctx.fill();
+                    if (barLen > 6 * scale) { roundedRectPath(pulseR - dotR * 0.4, -dotR * 0.72, barLen + dotR * 0.4, dotR * 1.44, dotR * 0.7); ctx.fill(); }
+                } else if (styleType === 'spikes') {
+                    ctx.beginPath(); ctx.moveTo(pulseR, -dotR * 0.9); ctx.lineTo(pulseR + Math.max(6 * scale, barLen), 0); ctx.lineTo(pulseR, dotR * 0.9); ctx.closePath(); ctx.fill();
+                } else {
+                    roundedRectPath(pulseR, -dotR * 0.65, Math.max(5 * scale, barLen), dotR * 1.3, dotR * 0.55); ctx.fill();
+                }
+                ctx.restore();
+            }
+            ctx.restore();
+        });
+    }
+
+    function drawTwinCatEarsMode(layer, values, rBase, amp, bw, energy, scale) {
+        const c = canvas(), isVert = c.height > c.width;
+        const sx = isVert ? 0 : Math.min(c.width * 0.27, 325 * scale);
+        const sy = isVert ? Math.min(c.height * 0.24, 290 * scale) : 0;
+        [-1, 1].forEach(side => {
+            ctx.save(); ctx.translate(side * sx, side * sy);
+            drawCatEarsSingle(layer, values, rBase * 0.88, amp * 0.85, bw * 0.85, energy, scale);
+            ctx.restore();
+        });
+    }
+
+    function drawCatEarsSingle(layer, values, rBase, amp, bw, energy, scale) {
+        const samples = state.perfMode === 'eco' ? 100 : 160;
+        const baseR = rBase + energy * 10 * scale;
+        ctx.save(); ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+            const theta = (i / samples) * Math.PI * 2;
+            const dL = Math.atan2(Math.sin(theta + 2.12), Math.cos(theta + 2.12));
+            const dR = Math.atan2(Math.sin(theta + 1.02), Math.cos(theta + 1.02));
+            const ear = Math.exp(-Math.pow(dL / 0.34, 2)) + Math.exp(-Math.pow(dR / 0.34, 2));
+            const av = values[Math.floor(Math.abs(Math.sin(theta * 2)) * (values.length - 1))] || 0;
+            const r = baseR + ear * (amp * 0.56 + energy * amp * 0.72) + av * (14 + ear * 26) * scale;
+            const x = Math.cos(theta) * r, y = Math.sin(theta) * r;
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(4, 14, 18, 0.52)'; ctx.fill();
+        const ng = ctx.createLinearGradient(-baseR, -baseR * 1.4, baseR, baseR);
+        ng.addColorStop(0, '#10b981'); ng.addColorStop(0.28, '#22d3ee'); ng.addColorStop(0.54, '#ec4899'); ng.addColorStop(0.78, '#a855f7'); ng.addColorStop(1, '#34d399');
+        ctx.strokeStyle = layer.colorMode === 'solid' ? layer.color1 : ng;
+        ctx.lineWidth = Math.max(5 * scale, bw * 2.0);
+        ctx.shadowColor = layer.color2 || '#ec4899'; ctx.shadowBlur = glowPx(layer.glow || 28, scale);
+        ctx.stroke();
+        ctx.lineWidth = Math.max(1.8 * scale, bw * 0.55); ctx.strokeStyle = '#ffffff'; ctx.shadowBlur = glowPx(8, scale); ctx.stroke();
+        ctx.restore();
+    }
+
+    // ---------- Layer 4: Center Logo ----------
     function drawLogo(dt, scale) {
         const logo = state.config.logo;
         if (!logo.visible) return;
-        const c = canvas();
-        const cx = c.width / 2 + (logo.offsetX || 0) * scale;
-        const cy = c.height / 2 + (logo.offsetY || 0) * scale;
-
-        state.logoAngle = (state.logoAngle + ((logo.rotationSpeed || 0) * Math.PI / 180) * dt) % (Math.PI * 2);
+        const c = canvas(), tr = getLayerTransform(logo, scale);
         const pulse = 1 + state.bassEnergy * (logo.beatReact || 0);
-        const size = (logo.size || 160) * scale * pulse;
-        const half = size / 2;
+        const size = (logo.size || 160) * scale * pulse, half = size / 2;
 
         ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(state.logoAngle);
-
-        // Glow ring behind shape
+        ctx.globalCompositeOperation = logo.blendMode || 'source-over';
+        ctx.globalAlpha = logo.opacity !== undefined ? logo.opacity : 1;
+        ctx.translate(c.width / 2 + tr.tx, c.height / 2 + tr.ty);
+        ctx.rotate(tr.rotRad); ctx.scale(tr.sx, tr.sy);
         ctx.shadowColor = logo.borderColor || '#22d3ee';
-        ctx.shadowBlur = (logo.glowBlur || 0) * scale;
+        ctx.shadowBlur = glowPx(logo.glowBlur || 0, scale);
 
         ctx.beginPath();
-        if (logo.shape === 'circle') {
-            ctx.arc(0, 0, half, 0, Math.PI * 2);
-        } else if (logo.shape === 'rounded') {
-            roundedRectPath(-half, -half, size, size, size * 0.18);
-        } else {
-            ctx.rect(-half, -half, size, size);
-        }
+        if (logo.shape === 'circle') ctx.arc(0, 0, half, 0, Math.PI * 2);
+        else if (logo.shape === 'rounded') roundedRectPath(-half, -half, size, size, size * 0.18);
+        else ctx.rect(-half, -half, size, size);
 
-        ctx.save();
-        ctx.clip();
-        if (state.images.logo) {
-            drawCoverImage(state.images.logo, -half, -half, size, size);
-        } else {
-            // Crisp built-in procedural emblem
+        ctx.save(); ctx.clip();
+        if (state.images.logo) drawCoverImage(state.images.logo, -half, -half, size, size);
+        else {
             const g = ctx.createLinearGradient(-half, -half, half, half);
-            g.addColorStop(0, '#0f172a');
-            g.addColorStop(1, '#1e1b4b');
-            ctx.fillStyle = g;
-            ctx.fillRect(-half, -half, size, size);
-
-            // Stylized sound icon inside center circle
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = logo.borderColor || '#22d3ee';
-            const barHeights = [0.24, 0.52, 0.38, 0.62, 0.30];
-            const barW = size * 0.08;
-            const gap = size * 0.055;
-            const totW = barHeights.length * barW + (barHeights.length - 1) * gap;
-            barHeights.forEach((bh, i) => {
+            g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = g; ctx.fillRect(-half, -half, size, size);
+            ctx.shadowBlur = 0; ctx.fillStyle = logo.borderColor || '#22d3ee';
+            const hs = [0.24, 0.52, 0.38, 0.62, 0.30], bw = size * 0.08, gap = size * 0.055;
+            const totW = hs.length * bw + (hs.length - 1) * gap;
+            hs.forEach((bh, i) => {
                 const h = size * bh * (0.78 + state.bassEnergy * 0.38);
-                roundedRectPath(-totW / 2 + i * (barW + gap), -h / 2, barW, h, barW / 2);
-                ctx.fill();
+                roundedRectPath(-totW / 2 + i * (bw + gap), -h / 2, bw, h, bw / 2); ctx.fill();
             });
         }
         ctx.restore();
-
-        // Crisp border stroke
-        if ((logo.borderWidth || 0) > 0) {
-            ctx.strokeStyle = logo.borderColor || '#22d3ee';
-            ctx.lineWidth = (logo.borderWidth || 3) * scale;
-            ctx.stroke();
-        }
+        if ((logo.borderWidth || 0) > 0) { ctx.strokeStyle = logo.borderColor || '#22d3ee'; ctx.lineWidth = logo.borderWidth * scale; ctx.stroke(); }
         ctx.restore();
     }
 
-    // ---------- Layer 5: Song Title, Artist, Progress Bar & Watermark ----------
+    // ---------- Layer 5: Title, Clock, Progress & Watermark ----------
     function drawTextAndProgress(scale) {
         const t = state.config.text;
         if (!t.visible) return;
-        const c = canvas();
-        const cx = c.width / 2 + (t.offsetX || 0) * scale;
-        const cy = c.height / 2 + (t.offsetY || 240) * scale;
+        const c = canvas(), tr = getLayerTransform(t, scale);
+        ctx.save();
+        ctx.globalCompositeOperation = t.blendMode || 'source-over';
+        ctx.globalAlpha = t.opacity !== undefined ? t.opacity : 1;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const fs = (t.fontSize || 34) * scale;
 
         ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        const fs = (t.fontSize || 34) * scale;
+        ctx.translate(c.width / 2 + tr.tx, c.height / 2 + tr.ty);
+        ctx.rotate(tr.rotRad); ctx.scale(tr.sx, tr.sy);
         if (t.title) {
             ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`;
             ctx.fillStyle = t.color || '#ffffff';
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-            ctx.shadowBlur = 12 * scale;
-            ctx.fillText(t.title, cx, cy);
+            ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = glowPx(12, scale);
+            ctx.fillText(t.title, 0, 0);
         }
         if (t.artist) {
             ctx.font = `500 ${fs * 0.52}px Inter, system-ui, sans-serif`;
-            ctx.fillStyle = t.subColor || '#94a3b8';
-            ctx.shadowBlur = 6 * scale;
-            ctx.fillText(t.artist, cx, cy + fs * 0.85);
+            ctx.fillStyle = t.subColor || '#cbd5e1'; ctx.shadowBlur = glowPx(6, scale);
+            ctx.fillText(t.artist, 0, fs * 0.85);
         }
-
-        // Progress bar
         if (t.showProgress) {
-            const barW = Math.min(c.width * 0.46, 460 * scale);
-            const barH = Math.max(3 * scale, 5 * scale);
-            const bx = cx - barW / 2;
-            const by = cy + fs * 1.48;
-            let progress = 0;
-            if (state.sourceMode === 'file' && els.audioElement.duration > 0) {
-                progress = els.audioElement.currentTime / els.audioElement.duration;
-            } else {
-                progress = (state.demoElapsed % state.demoDuration) / state.demoDuration;
-            }
-            progress = Math.max(0, Math.min(1, progress));
-
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-            roundedRectPath(bx, by, barW, barH, barH / 2);
-            ctx.fill();
-
+            const barW = Math.min(c.width * 0.46, 460 * scale), barH = Math.max(3 * scale, 5 * scale);
+            const prog = state.sourceMode === 'file' && els.audioElement.duration > 0
+                ? els.audioElement.currentTime / els.audioElement.duration
+                : (state.demoElapsed % state.demoDuration) / state.demoDuration;
+            ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,0.18)';
+            roundedRectPath(-barW / 2, fs * 1.48, barW, barH, barH / 2); ctx.fill();
             ctx.fillStyle = t.progressColor || '#22d3ee';
-            ctx.shadowColor = t.progressColor || '#22d3ee';
-            ctx.shadowBlur = 10 * scale;
-            roundedRectPath(bx, by, Math.max(barH, barW * progress), barH, barH / 2);
-            ctx.fill();
+            ctx.shadowColor = t.progressColor || '#22d3ee'; ctx.shadowBlur = glowPx(10, scale);
+            roundedRectPath(-barW / 2, fs * 1.48, Math.max(barH, barW * Math.max(0, Math.min(1, prog))), barH, barH / 2); ctx.fill();
         }
+        ctx.restore();
 
-        // Channel Watermark
+        if (t.showClock) {
+            const cur = state.sourceMode === 'file' && isFinite(els.audioElement.currentTime) ? els.audioElement.currentTime : state.demoElapsed;
+            ctx.font = `600 ${Math.round(38 * scale)}px Inter, system-ui, sans-serif`;
+            ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(255,255,255,0.45)'; ctx.shadowBlur = glowPx(10, scale);
+            ctx.fillText(formatTime(cur), c.width / 2, c.height / 2 + (t.clockOffsetY ?? 112) * scale);
+        }
         if (t.showWatermark && t.watermark) {
-            ctx.shadowBlur = 6 * scale;
-            ctx.textAlign = 'right';
+            ctx.shadowBlur = glowPx(5, scale); ctx.textAlign = 'right';
             ctx.font = `700 ${16 * scale}px "JetBrains Mono", monospace`;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-            ctx.fillText(t.watermark, c.width - 26 * scale, c.height - 24 * scale);
+            ctx.fillStyle = 'rgba(255,255,255,0.58)';
+            ctx.fillText(t.watermark, c.width - 24 * scale, c.height - 22 * scale);
         }
-
         ctx.restore();
     }
 
-    // ---------- Main Render Loop with FPS Limiter ----------
-    let lastDrawTime = 0;
-    let fpsFrameCount = 0;
-    let fpsLastReport = 0;
+    // ---------- Main Render Loop (FPS Limited + Timed Shuffle) ----------
+    let lastDrawTime = 0, fpsCount = 0, fpsReport = 0;
 
     function renderFrame(now) {
         requestAnimationFrame(renderFrame);
-
-        const targetInterval = 1000 / Math.max(15, state.fps);
-        if (now - lastDrawTime < targetInterval - 1.5) return;
-
+        const interval = 1000 / Math.max(15, state.fps);
+        if (now - lastDrawTime < interval - 1.5) return;
         const dt = Math.min(0.1, (now - lastDrawTime) / 1000 || 0.016);
         lastDrawTime = now;
+        state.totalTime += dt;
+        if (state.isPlaying) state.playTime += dt;
 
-        // Track FPS readout
-        fpsFrameCount++;
-        if (now - fpsLastReport >= 500) {
-            const fps = Math.round((fpsFrameCount * 1000) / (now - fpsLastReport));
-            els.fpsReadout.textContent = `${fps} FPS`;
-            fpsFrameCount = 0;
-            fpsLastReport = now;
+        // Timed Preset / Bars Shuffle
+        if (state.isPlaying && state.shuffleMode !== 'single' && state.shuffleInterval !== 'track') {
+            state.shuffleElapsed += dt;
+            if (state.shuffleElapsed >= Number(state.shuffleInterval)) {
+                state.shuffleElapsed = 0;
+                triggerVisualShuffle(true);
+            }
         }
 
-        // Update time / seek bar
+        fpsCount++;
+        if (now - fpsReport >= 500) {
+            els.fpsReadout.textContent = `${Math.round((fpsCount * 1000) / (now - fpsReport))} FPS`;
+            fpsCount = 0; fpsReport = now;
+        }
+
         if (state.isPlaying && state.sourceMode === 'demo') {
             state.demoElapsed += dt;
             if (state.demoElapsed >= state.demoDuration) state.demoElapsed = state.loop ? 0 : state.demoDuration;
@@ -1308,7 +1399,7 @@
         }
 
         state.rainbowHue = (state.rainbowHue + dt * 52) % 360;
-        updateAudioMetrics();
+        updateAudioMetrics(dt);
 
         const scale = getUiScale();
         drawBackground(dt, scale);
@@ -1321,82 +1412,101 @@
         if (state.isRecording) updateRecordingUI();
     }
 
-    // ---------- MediaRecorder Video Export (.webm) ----------
-    let mediaRecorder = null;
-    let recordedChunks = [];
+    // ---------- Export Video + Metadata Sidecar ----------
+    let mediaRecorder = null, recordedChunks = [];
 
-    function pickBestMimeType() {
-        const candidates = [
-            'video/webm;codecs=vp9,opus',
-            'video/webm;codecs=vp8,opus',
-            'video/webm',
-        ];
-        return candidates.find(m => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+    function buildMetadataText() {
+        return [
+            `Title: ${state.config.text.title || state.audioFileName || 'Audio Visualizer Video'}`,
+            `Author: ${els.metaAuthor.value || 'Nitish Khobragade'}`,
+            `Company: ${els.metaCompany.value || 'NMusicBay'}`,
+            `Album Artist: ${els.metaAlbumArtist.value || 'Nitish Khobragade'}`,
+            `Copyright: © ${els.metaYear.value || '2026'} ${els.metaCopyright.value || 'NMusicBay'}`,
+            `Year: ${els.metaYear.value || '2026'}`,
+            `Genre: ${els.metaGenre.value || 'Music'}`,
+            `Preset: ${state.config.name}`,
+            `Credits: ${els.metaComment.value || 'Produced by Nitish Khobragade • © NMusicBay'}`,
+            state.jukebox.length > 1 ? `\nTracklist (JukeBox):\n${state.jukebox.map((t, i) => `${i + 1}. ${t.name}`).join('\n')}` : '',
+        ].filter(Boolean).join('\n');
     }
+
+    function pickBestMimeType(codecPref = 'auto') {
+        if (codecPref === 'vp9') return MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : '';
+        if (codecPref === 'vp8') return MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : '';
+        return ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+            .find(m => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    function openExportModal() {
+        const base = (state.config.text.title || 'nmusicbay-visualizer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'nmusicbay-visualizer';
+        els.expFileName.value = `${base}-${state.aspect.replace(':', 'x')}`;
+        els.expPresetSize.value = `${state.aspect}-${state.resolution}`;
+        els.expFps.value = String(state.fps);
+        els.exportModal.classList.remove('hidden');
+    }
+
+    function closeExportModal() { els.exportModal.classList.add('hidden'); }
 
     function toggleRecording() {
-        if (state.isRecording) {
-            stopRecording();
-        } else {
-            startRecording();
-        }
+        if (state.isRecording) stopRecording();
+        else openExportModal();
     }
 
-    function startRecording() {
-        if (typeof MediaRecorder === 'undefined') {
-            showToast('MediaRecorder is not supported in this browser.', 'error');
-            return;
+    function startRecording(opts = {}) {
+        if (typeof MediaRecorder === 'undefined') { showToast('MediaRecorder not supported in this browser.', 'error'); return; }
+        if (opts.presetSize) {
+            const [asp, res] = opts.presetSize.split('-');
+            state.aspect = asp; state.resolution = Number(res);
+            els.resolutionSelect.value = String(state.resolution);
+            updateCanvasResolution();
         }
+        if (opts.fps) { state.fps = Number(opts.fps); els.fpsSelect.value = String(state.fps); }
+
         ensureAudioContext();
         if (!state.isPlaying) playAudio();
 
-        const c = canvas();
-        const videoStream = c.captureStream(state.fps);
+        const videoStream = canvas().captureStream(state.fps);
         const tracks = [...videoStream.getVideoTracks()];
-        if (mediaStreamDest) {
-            tracks.push(...mediaStreamDest.stream.getAudioTracks());
-        }
-        const combined = new MediaStream(tracks);
+        if (opts.includeAudio !== false && mediaStreamDest) tracks.push(...mediaStreamDest.stream.getAudioTracks());
 
-        const mimeType = pickBestMimeType();
-        recordedChunks = [];
-        state.recBytes = 0;
+        const mimeType = pickBestMimeType(opts.codec || 'auto');
+        const bps = (Number(opts.bitrateMbps) || 8) * 1000000;
+        const customName = (opts.fileName || 'nmusicbay-visualizer').trim().replace(/[^a-zA-Z0-9_\-]+/g, '-');
+        recordedChunks = []; state.recBytes = 0;
 
         try {
-            mediaRecorder = new MediaRecorder(combined, mimeType ? { mimeType, videoBitsPerSecond: 6000000 } : undefined);
-        } catch (err) {
-            showToast('Failed to start video recorder.', 'error');
-            return;
+            mediaRecorder = new MediaRecorder(new MediaStream(tracks), mimeType ? { mimeType, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps });
+        } catch {
+            showToast('Failed to start video recorder.', 'error'); return;
         }
 
         mediaRecorder.ondataavailable = e => {
-            if (e.data && e.data.size > 0) {
-                recordedChunks.push(e.data);
-                state.recBytes += e.data.size;
-            }
+            if (e.data && e.data.size > 0) { recordedChunks.push(e.data); state.recBytes += e.data.size; }
         };
 
         mediaRecorder.onstop = () => {
             const blob = new Blob(recordedChunks, { type: mimeType || 'video/webm' });
             const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const cleanName = (state.config.text.title || 'visualizer').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-            a.href = url;
-            a.download = `${cleanName}-${state.aspect.replace(':', 'x')}-${state.resolution}p.webm`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+            const a = document.createElement('a'); a.href = url; a.download = `${customName}.webm`;
+            document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1500);
-            showToast(`Exported ${(blob.size / (1024 * 1024)).toFixed(1)} MB WebM video!`, 'success');
+
+            if (opts.saveMetaSidecar) {
+                const mb = new Blob([buildMetadataText()], { type: 'text/plain;charset=utf-8' });
+                const mu = URL.createObjectURL(mb);
+                const ma = document.createElement('a'); ma.href = mu; ma.download = `${customName}-metadata.txt`;
+                document.body.appendChild(ma); ma.click(); ma.remove();
+                setTimeout(() => URL.revokeObjectURL(mu), 1500);
+            }
+            showToast(`Exported ${(blob.size / (1024 * 1024)).toFixed(1)} MB WebM!`, 'success');
         };
 
         mediaRecorder.start(250);
-        state.isRecording = true;
-        state.recStartTime = performance.now();
+        state.isRecording = true; state.recStartTime = performance.now();
         els.recordingBanner.classList.remove('hidden');
         els.exportBtnIcon.className = 'fa-solid fa-stop text-[10px]';
         els.exportBtnText.textContent = 'Stop';
-        showToast('Recording started — press Stop & Save anytime!', 'info');
+        showToast('Recording started — press Stop & Save when done!', 'info');
     }
 
     function stopRecording() {
@@ -1413,13 +1523,22 @@
         els.recTimer.textContent = formatTime(elapsed);
         els.recSizeLabel.textContent = `${(state.recBytes / (1024 * 1024)).toFixed(1)} MB`;
         let pct = (elapsed % 30) / 30 * 100;
-        if (state.sourceMode === 'file' && els.audioElement.duration > 0) {
-            pct = (els.audioElement.currentTime / els.audioElement.duration) * 100;
-        }
+        if (state.sourceMode === 'file' && els.audioElement.duration > 0) pct = (els.audioElement.currentTime / els.audioElement.duration) * 100;
         els.recProgressBar.style.width = `${Math.min(100, pct)}%`;
     }
 
-    // ---------- Left Panel: Preset Gallery & Layer Tree ----------
+    // ---------- Left Panel Tabs & Presets ----------
+    function switchLeftTab(tab) {
+        els.tabPresetsBtn.classList.toggle('active-left-tab', tab === 'presets');
+        els.tabJukeboxBtn.classList.toggle('active-left-tab', tab === 'jukebox');
+        els.tabLayersBtn.classList.toggle('active-left-tab', tab === 'layers');
+        els.presetsView.classList.toggle('hidden', tab !== 'presets');
+        els.jukeboxView.classList.toggle('hidden', tab !== 'jukebox');
+        els.layersView.classList.toggle('hidden', tab !== 'layers');
+        if (tab === 'layers') renderLayerTree();
+        if (tab === 'jukebox') renderJukeboxList();
+    }
+
     function renderPresetFilters() {
         const cats = ['All', ...new Set(PRESETS.map(p => p.category))];
         els.presetFilterChips.innerHTML = '';
@@ -1428,16 +1547,10 @@
             btn.type = 'button';
             const active = cat === state.activePresetCategory;
             btn.className = `px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
-                active
-                    ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-300'
-                    : 'bg-studio-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                active ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-300' : 'bg-studio-950 border-slate-800 text-slate-400 hover:text-slate-200'
             }`;
             btn.textContent = cat;
-            btn.addEventListener('click', () => {
-                state.activePresetCategory = cat;
-                renderPresetFilters();
-                renderPresetGrid(els.presetSearchInput.value);
-            });
+            btn.addEventListener('click', () => { state.activePresetCategory = cat; renderPresetFilters(); renderPresetGrid(els.presetSearchInput.value); });
             els.presetFilterChips.appendChild(btn);
         });
     }
@@ -1446,24 +1559,15 @@
         const q = search.trim().toLowerCase();
         els.presetGrid.innerHTML = '';
         els.presetCount.textContent = PRESETS.length;
-
-        const filtered = PRESETS.filter(p => {
-            const matchCat = state.activePresetCategory === 'All' || p.category === state.activePresetCategory;
-            const matchQ = !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
-            return matchCat && matchQ;
-        });
-
-        filtered.forEach((preset, idx) => {
+        PRESETS.filter(p => (state.activePresetCategory === 'All' || p.category === state.activePresetCategory) &&
+            (!q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+        ).forEach(preset => {
             const btn = document.createElement('button');
             btn.type = 'button';
-            const isActive = preset.id === state.activePresetId;
-            btn.className = `preset-card ${isActive ? 'active-preset' : ''}`;
-            const c1 = preset.previewColors[0] || '#06b6d4';
-            const c2 = preset.previewColors[1] || '#8b5cf6';
-
+            btn.className = `preset-card ${preset.id === state.activePresetId ? 'active-preset' : ''}`;
             btn.innerHTML = `
-                <span class="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center text-[11px] font-mono font-bold text-white shadow-inner"
-                    style="background: linear-gradient(135deg, ${c1}, ${c2});">
+                <span class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-mono font-bold text-white"
+                    style="background: linear-gradient(135deg, ${preset.previewColors[0]}, ${preset.previewColors[1]});">
                     ${String(PRESETS.indexOf(preset) + 1).padStart(2, '0')}
                 </span>
                 <span class="min-w-0 flex-1">
@@ -1472,8 +1576,7 @@
                         ${preset.recommendedAspect ? `<span class="text-[9px] px-1 rounded bg-fuchsia-500/20 text-fuchsia-300 font-mono">${preset.recommendedAspect}</span>` : ''}
                     </span>
                     <span class="block text-[10px] text-slate-400 truncate">${preset.desc}</span>
-                </span>
-            `;
+                </span>`;
             btn.addEventListener('click', () => applyPreset(preset.id));
             els.presetGrid.appendChild(btn);
         });
@@ -1482,24 +1585,16 @@
     function applyPreset(presetId) {
         const preset = PRESETS.find(p => p.id === presetId);
         if (!preset) return;
-        const preserveTitle = state.sourceMode === 'file' ? state.config.text.title : preset.text.title;
+        const keepTitle = state.sourceMode === 'file' ? state.config.text.title : preset.text.title;
         state.activePresetId = presetId;
         state.config = clonePreset(preset);
-        if (state.sourceMode === 'file') {
-            state.config.text.title = preserveTitle;
-        }
-
+        if (state.sourceMode === 'file') state.config.text.title = keepTitle;
         if (preset.recommendedAspect && preset.recommendedAspect !== state.aspect) {
-            state.aspect = preset.recommendedAspect;
-            updateCanvasResolution();
-        } else {
-            initParticles();
-        }
-
+            state.aspect = preset.recommendedAspect; updateCanvasResolution();
+        } else { initParticles(); }
         els.activePresetLabel.textContent = preset.name;
         renderPresetGrid(els.presetSearchInput.value);
-        renderLayerTree();
-        renderInspector();
+        renderLayerTree(); renderInspector();
         showToast(`Preset: ${preset.name}`, 'info');
     }
 
@@ -1507,189 +1602,155 @@
         els.layerTree.innerHTML = '';
         LAYERS.forEach(layer => {
             const visible = Boolean(state.config[layer.id].visible);
-            const active = state.selectedLayer === layer.id;
-
             const row = document.createElement('div');
-            row.className = `layer-row ${active ? 'active-layer' : ''}`;
-            row.innerHTML = `
-                <i class="${layer.icon} ${layer.color} text-xs w-4 text-center shrink-0"></i>
-                <span class="flex-1 text-xs font-medium truncate ${visible ? 'text-slate-100' : 'text-slate-500 line-through'}">${layer.label}</span>
-            `;
-
-            const eyeBtn = document.createElement('button');
-            eyeBtn.type = 'button';
-            eyeBtn.title = visible ? 'Hide layer' : 'Show layer';
-            eyeBtn.className = `w-6 h-6 rounded flex items-center justify-center text-[11px] transition ${visible ? 'text-cyan-400 hover:bg-cyan-500/15' : 'text-slate-500 hover:bg-slate-700/50'}`;
-            eyeBtn.innerHTML = `<i class="fa-solid ${visible ? 'fa-eye' : 'fa-eye-slash'}"></i>`;
-            eyeBtn.addEventListener('click', e => {
+            row.className = `layer-row ${state.selectedLayer === layer.id ? 'active-layer' : ''}`;
+            row.innerHTML = `<i class="${layer.icon} ${layer.color} text-xs w-4 text-center shrink-0"></i>
+                <span class="flex-1 text-xs font-medium truncate ${visible ? 'text-slate-100' : 'text-slate-500 line-through'}">${layer.label}</span>`;
+            const eye = document.createElement('button');
+            eye.type = 'button';
+            eye.className = `w-6 h-6 rounded flex items-center justify-center text-[11px] ${visible ? 'text-cyan-400' : 'text-slate-500'}`;
+            eye.innerHTML = `<i class="fa-solid ${visible ? 'fa-eye' : 'fa-eye-slash'}"></i>`;
+            eye.addEventListener('click', e => {
                 e.stopPropagation();
                 state.config[layer.id].visible = !visible;
                 renderLayerTree();
-                if (state.selectedLayer === layer.id) els.inspectorVisibleToggle.checked = state.config[layer.id].visible;
+                if (state.selectedLayer === layer.id) els.inspectorVisibleToggle.checked = !visible;
             });
-
-            row.appendChild(eyeBtn);
-            row.addEventListener('click', () => {
-                state.selectedLayer = layer.id;
-                renderLayerTree();
-                renderInspector();
-            });
+            row.appendChild(eye);
+            row.addEventListener('click', () => { state.selectedLayer = layer.id; renderLayerTree(); renderInspector(); });
             els.layerTree.appendChild(row);
         });
     }
 
-    // ---------- Right Panel: Dynamic Layer Inspector Builders ----------
-    function makeGroup(title) {
-        const g = document.createElement('div');
-        g.className = 'insp-group';
-        const t = document.createElement('div');
-        t.className = 'insp-group-title';
-        t.textContent = title;
-        g.appendChild(t);
-        return g;
+    // ---------- Right Panel: Avee-Style Collapsible Inspector ----------
+    function makeGroup(title, openByDefault = true) {
+        const d = document.createElement('details');
+        d.className = 'insp-details'; d.open = openByDefault;
+        const s = document.createElement('summary'); s.className = 'insp-summary';
+        s.innerHTML = `<span>${title}</span><i class="fa-solid fa-chevron-down insp-chevron text-[10px] text-slate-400 transition-transform duration-150"></i>`;
+        const b = document.createElement('div'); b.className = 'insp-details-body';
+        d.appendChild(s); d.appendChild(b);
+        const orig = d.appendChild.bind(d);
+        d.appendChild = node => (node === s || node === b) ? orig(node) : b.appendChild(node);
+        return d;
     }
 
     function addSlider(parent, label, value, min, max, step, unit, onChange) {
-        const wrap = document.createElement('div');
-        wrap.className = 'space-y-1';
-        const top = document.createElement('div');
-        top.className = 'flex justify-between items-center text-[11px]';
-        const lbl = document.createElement('span');
-        lbl.className = 'text-slate-300';
-        lbl.textContent = label;
-        const val = document.createElement('span');
-        val.className = 'font-mono text-cyan-400 text-[10px]';
-        val.textContent = `${value}${unit}`;
-        top.appendChild(lbl);
-        top.appendChild(val);
-
+        const w = document.createElement('div'); w.className = 'space-y-1';
+        w.innerHTML = `<div class="flex justify-between text-[11px]"><span class="text-slate-300">${label}</span><span class="font-mono text-cyan-400 text-[10px]">${value}${unit}</span></div>`;
+        const valEl = w.querySelector('span:last-child');
         const input = document.createElement('input');
-        input.type = 'range';
-        input.className = 'studio-range w-full';
-        input.min = min;
-        input.max = max;
-        input.step = step;
-        input.value = value;
-        input.addEventListener('input', () => {
-            const v = Number(input.value);
-            val.textContent = `${v}${unit}`;
-            onChange(v);
-        });
-
-        wrap.appendChild(top);
-        wrap.appendChild(input);
-        parent.appendChild(wrap);
+        input.type = 'range'; input.className = 'studio-range w-full';
+        input.min = min; input.max = max; input.step = step; input.value = value;
+        input.addEventListener('input', () => { const v = Number(input.value); valEl.textContent = `${v}${unit}`; onChange(v); });
+        w.appendChild(input); parent.appendChild(w);
     }
 
     function addSelect(parent, label, value, options, onChange) {
-        const wrap = document.createElement('div');
-        wrap.className = 'space-y-1';
-        const lbl = document.createElement('label');
-        lbl.className = 'block text-[11px] text-slate-300';
-        lbl.textContent = label;
-        const sel = document.createElement('select');
-        sel.className = 'insp-select cursor-pointer';
+        const w = document.createElement('div'); w.className = 'space-y-1';
+        const lbl = document.createElement('label'); lbl.className = 'block text-[11px] text-slate-300'; lbl.textContent = label;
+        const sel = document.createElement('select'); sel.className = 'insp-select cursor-pointer';
         options.forEach(o => {
-            const opt = document.createElement('option');
-            opt.value = o.value;
-            opt.textContent = o.label;
+            const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.label;
             if (o.value === value) opt.selected = true;
             sel.appendChild(opt);
         });
         sel.addEventListener('change', () => onChange(sel.value));
-        wrap.appendChild(lbl);
-        wrap.appendChild(sel);
-        parent.appendChild(wrap);
+        w.appendChild(lbl); w.appendChild(sel); parent.appendChild(w);
     }
 
     function addColor(parent, label, value, onChange) {
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-2 text-[11px]';
-        const lbl = document.createElement('span');
-        lbl.className = 'text-slate-300';
-        lbl.textContent = label;
-        const input = document.createElement('input');
-        input.type = 'color';
-        input.className = 'insp-color';
-        input.value = value || '#22d3ee';
+        const r = document.createElement('div'); r.className = 'flex items-center justify-between text-[11px]';
+        r.innerHTML = `<span class="text-slate-300">${label}</span>`;
+        const input = document.createElement('input'); input.type = 'color'; input.className = 'insp-color'; input.value = value || '#22d3ee';
         input.addEventListener('input', () => onChange(input.value));
-        row.appendChild(lbl);
-        row.appendChild(input);
-        parent.appendChild(row);
+        r.appendChild(input); parent.appendChild(r);
     }
 
-    function addText(parent, label, value, onChange, placeholder = '') {
-        const wrap = document.createElement('div');
-        wrap.className = 'space-y-1';
-        const lbl = document.createElement('label');
-        lbl.className = 'block text-[11px] text-slate-300';
-        lbl.textContent = label;
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'insp-input';
-        input.value = value || '';
-        input.placeholder = placeholder;
+    function addText(parent, label, value, onChange, ph = '') {
+        const w = document.createElement('div'); w.className = 'space-y-1';
+        const lbl = document.createElement('label'); lbl.className = 'block text-[11px] text-slate-300'; lbl.textContent = label;
+        const input = document.createElement('input'); input.type = 'text'; input.className = 'insp-input'; input.value = value || ''; input.placeholder = ph;
         input.addEventListener('input', () => onChange(input.value));
-        wrap.appendChild(lbl);
-        wrap.appendChild(input);
-        parent.appendChild(wrap);
+        w.appendChild(lbl); w.appendChild(input); parent.appendChild(w);
     }
 
     function addCheckbox(parent, label, checked, onChange) {
-        const row = document.createElement('label');
-        row.className = 'flex items-center justify-between gap-2 text-[11px] text-slate-300 cursor-pointer';
-        const span = document.createElement('span');
-        span.textContent = label;
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.className = 'accent-cyan-500 w-3.5 h-3.5 cursor-pointer';
-        input.checked = Boolean(checked);
+        const r = document.createElement('label'); r.className = 'flex items-center justify-between text-[11px] text-slate-300 cursor-pointer';
+        const s = document.createElement('span'); s.textContent = label;
+        const input = document.createElement('input'); input.type = 'checkbox'; input.className = 'accent-cyan-500 w-3.5 h-3.5'; input.checked = Boolean(checked);
         input.addEventListener('change', () => onChange(input.checked));
-        row.appendChild(span);
-        row.appendChild(input);
-        parent.appendChild(row);
+        r.appendChild(s); r.appendChild(input); parent.appendChild(r);
     }
 
     function addImageUpload(parent, label, currentImg, onLoad, onClear) {
-        const wrap = document.createElement('div');
-        wrap.className = 'space-y-1.5';
-        const lbl = document.createElement('label');
-        lbl.className = 'insp-upload-btn';
+        const w = document.createElement('div'); w.className = 'space-y-1.5';
+        const lbl = document.createElement('label'); lbl.className = 'insp-upload-btn';
         lbl.innerHTML = `<i class="fa-solid fa-image text-[11px]"></i><span>${label}</span>`;
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
-        input.className = 'hidden';
+        const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.className = 'hidden';
         input.addEventListener('change', e => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
+            const file = e.target.files && e.target.files[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
                 const img = new Image();
-                img.onload = () => {
-                    onLoad(img);
-                    renderInspector();
-                    showToast('Image loaded locally!', 'success');
-                };
+                img.onload = () => { onLoad(img); renderInspector(); showToast('Image loaded locally!', 'success'); };
                 img.src = reader.result;
             };
             reader.readAsDataURL(file);
         });
-        lbl.appendChild(input);
-        wrap.appendChild(lbl);
-
+        lbl.appendChild(input); w.appendChild(lbl);
         if (currentImg) {
-            const clearBtn = document.createElement('button');
-            clearBtn.type = 'button';
-            clearBtn.className = 'w-full py-1 rounded text-[10px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/25 hover:bg-rose-500/20 transition';
-            clearBtn.innerHTML = '<i class="fa-solid fa-trash-can mr-1"></i>Remove Uploaded Image';
-            clearBtn.addEventListener('click', () => {
-                onClear();
-                renderInspector();
-            });
-            wrap.appendChild(clearBtn);
+            const clr = document.createElement('button'); clr.type = 'button';
+            clr.className = 'w-full py-1 rounded text-[10px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/25';
+            clr.innerHTML = '<i class="fa-solid fa-trash-can mr-1"></i>Remove Image';
+            clr.addEventListener('click', () => { onClear(); renderInspector(); });
+            w.appendChild(clr);
         }
-        parent.appendChild(wrap);
+        parent.appendChild(w);
+    }
+
+    function renderInspectorRail() {
+        els.inspectorLayerRail.innerHTML = '';
+        LAYERS.forEach(layer => {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.title = layer.label;
+            btn.className = `rail-btn ${state.selectedLayer === layer.id ? 'active-rail' : ''}`;
+            btn.innerHTML = `<i class="${layer.icon}"></i>`;
+            btn.addEventListener('click', () => { state.selectedLayer = layer.id; renderLayerTree(); renderInspector(); });
+            els.inspectorLayerRail.appendChild(btn);
+        });
+    }
+
+    function appendGeneralTransformGroup(cfg) {
+        const g = makeGroup('General (Transform & Measure)', true);
+        addSelect(g, 'Blend Mode', cfg.blendMode || 'source-over', [
+            { value: 'source-over', label: 'Alpha (Normal)' },
+            { value: 'lighter', label: 'Add / Neon Glow' },
+            { value: 'screen', label: 'Screen' },
+            { value: 'overlay', label: 'Overlay' },
+            { value: 'multiply', label: 'Multiply' },
+        ], v => { cfg.blendMode = v; });
+
+        addCheckbox(g, 'Scale Is Uniform', cfg.uniformScale !== false, v => {
+            cfg.uniformScale = v; if (v) cfg.scaleY = cfg.scaleX ?? 1; renderInspector();
+        });
+        addSlider(g, cfg.uniformScale !== false ? 'Scale (Uniform)' : 'Scale X', +(cfg.scaleX ?? 1).toFixed(2), 0.2, 3.0, 0.05, '×', v => {
+            cfg.scaleX = v; if (cfg.uniformScale !== false) cfg.scaleY = v;
+        });
+        if (cfg.uniformScale === false) addSlider(g, 'Scale Y', +(cfg.scaleY ?? 1).toFixed(2), 0.2, 3.0, 0.05, '×', v => { cfg.scaleY = v; });
+
+        addSlider(g, 'Position X', cfg.offsetX || 0, -600, 600, 5, 'px', v => { cfg.offsetX = v; });
+        addSlider(g, 'Position Y', cfg.offsetY || 0, -600, 600, 5, 'px', v => { cfg.offsetY = v; });
+        addSlider(g, 'Rotation', cfg.rotation || 0, -180, 180, 2, '°', v => { cfg.rotation = v; });
+        addSlider(g, 'Auto Spin Speed', cfg.rotSpeed || 0, -90, 90, 2, '°/s', v => { cfg.rotSpeed = v; });
+
+        // Exact Avee Player Measure dropdowns (from user's screenshot!)
+        addSelect(g, 'Measure Pos → Measure What', cfg.measurePos || 'Nothing', MEASURE_OPTIONS, v => { cfg.measurePos = v; });
+        addSelect(g, 'Measure Scale → Measure What', cfg.measureScale || 'Nothing', MEASURE_OPTIONS, v => { cfg.measureScale = v; });
+        addSelect(g, 'Measure Rot → Measure What', cfg.measureRot || 'Nothing', MEASURE_OPTIONS, v => { cfg.measureRot = v; });
+
+        addSlider(g, 'Opacity', +(cfg.opacity ?? 1).toFixed(2), 0.05, 1.0, 0.05, '', v => { cfg.opacity = v; });
+        els.inspectorBody.appendChild(g);
     }
 
     function renderInspector() {
@@ -1699,350 +1760,265 @@
         els.inspectorTitle.textContent = meta.label;
         els.inspectorVisibleToggle.checked = Boolean(cfg.visible);
         els.inspectorBody.innerHTML = '';
+        renderInspectorRail();
+        appendGeneralTransformGroup(cfg);
 
         if (meta.id === 'bass' || meta.id === 'treble') {
-            renderSpectrumInspector(meta.id, cfg);
-        } else if (meta.id === 'background') {
-            renderBackgroundInspector(cfg);
-        } else if (meta.id === 'logo') {
-            renderLogoInspector(cfg);
-        } else if (meta.id === 'particles') {
-            renderParticlesInspector(cfg);
-        } else if (meta.id === 'text') {
-            renderTextInspector(cfg);
-        }
-    }
+            const gM = makeGroup('Shape & Frequency', true);
+            addSelect(gM, 'Visualizer Style', cfg.mode, [
+                { value: 'wingedHalo', label: 'Neon Winged Halo (Avee)' },
+                { value: 'twinRings', label: 'Twin Banjo Rings (Dots)' },
+                { value: 'twinBars', label: 'Twin Circle Bars (Dual)' },
+                { value: 'twinSpikes', label: 'Twin Bass Spikes (Dual)' },
+                { value: 'twinCatEars', label: 'Twin Cat-Ear Duo' },
+                { value: 'catEars', label: 'Neon Cat-Ear Pulse' },
+                { value: 'ring', label: 'Circular Ring' },
+                { value: 'mirrorRing', label: 'Mirror Ring (Trap Nation)' },
+                { value: 'spikes', label: 'Radial Spikes (Dhumal)' },
+                { value: 'dotsRing', label: 'Floating Dots Ring (NCS)' },
+                { value: 'prism', label: 'Shattered Prism Triangles' },
+                { value: 'halfCircle', label: 'Half-Circle Horizon' },
+                { value: 'linearBars', label: 'Linear Horizontal Bars' },
+                { value: 'segmentedBars', label: 'Segmented RGB LED Bars' },
+                { value: 'oscilloscope', label: 'Oscilloscope Waveform' },
+                { value: 'auroraWave', label: 'Liquid Aurora Wave' },
+                { value: 'helix', label: 'Double Helix Sine Wave' },
+                { value: 'radar', label: 'Radar Frequency Blips' },
+                { value: 'woofer', label: 'Boombox Woofer Cone' },
+                { value: 'vortex', label: 'Galaxy Spiral Vortex' },
+            ], v => { cfg.mode = v; });
+            addSelect(gM, 'Frequency Band', cfg.range, [
+                { value: 'sub-bass', label: 'Sub-Bass (20–95 Hz)' },
+                { value: 'bass', label: 'Bass (20–250 Hz)' },
+                { value: 'mid', label: 'Mid (250–2000 Hz)' },
+                { value: 'treble', label: 'Treble (2–14 kHz)' },
+                { value: 'full', label: 'Full Spectrum' },
+            ], v => { cfg.range = v; });
+            addSelect(gM, 'Mirror Direction', cfg.mirror, [
+                { value: 'up', label: 'Up Only' }, { value: 'down', label: 'Down Only' }, { value: 'both', label: 'Both (Mirrored)' },
+            ], v => { cfg.mirror = v; });
+            els.inspectorBody.appendChild(gM);
 
-    function renderSpectrumInspector(layerKey, cfg) {
-        const gMode = makeGroup('Shape & Frequency');
-        addSelect(gMode, 'Visualizer Style', cfg.mode, [
-            { value: 'ring', label: 'Circular Ring' },
-            { value: 'mirrorRing', label: 'Mirror Ring (Trap Nation)' },
-            { value: 'spikes', label: 'Radial Spikes (Dhumal)' },
-            { value: 'dotsRing', label: 'Floating Dots Ring (NCS)' },
-            { value: 'prism', label: 'Shattered Prism Triangles' },
-            { value: 'halfCircle', label: 'Half-Circle Horizon' },
-            { value: 'linearBars', label: 'Linear Horizontal Bars' },
-            { value: 'segmentedBars', label: 'Segmented RGB LED Bars' },
-            { value: 'oscilloscope', label: 'Oscilloscope Waveform' },
-            { value: 'auroraWave', label: 'Liquid Aurora Wave' },
-            { value: 'helix', label: 'Double Helix Sine Wave' },
-            { value: 'radar', label: 'Radar Frequency Blips' },
-            { value: 'woofer', label: 'Boombox Woofer Cone' },
-            { value: 'vortex', label: 'Galaxy Spiral Vortex' },
-        ], v => { cfg.mode = v; });
+            const gG = makeGroup('Bars & Geometry', false);
+            addSlider(gG, 'Bar Count', cfg.barCount, 16, 256, 2, '', v => { cfg.barCount = v; });
+            addSlider(gG, 'Bar Width', cfg.barWidth, 1, 24, 1, 'px', v => { cfg.barWidth = v; });
+            addSlider(gG, 'Bar Gap', cfg.barGap, 0, 16, 1, 'px', v => { cfg.barGap = v; });
+            addSlider(gG, 'Corner Radius', cfg.cornerRadius, 0, 16, 1, 'px', v => { cfg.cornerRadius = v; });
+            addSlider(gG, 'Amplitude', cfg.amplitude, 20, 420, 5, 'px', v => { cfg.amplitude = v; });
+            addSlider(gG, 'Radius', cfg.radius, 40, 320, 4, 'px', v => { cfg.radius = v; });
+            els.inspectorBody.appendChild(gG);
 
-        addSelect(gMode, 'Frequency Band', cfg.range, [
-            { value: 'sub-bass', label: 'Sub-Bass (20–95 Hz)' },
-            { value: 'bass', label: 'Bass (20–250 Hz)' },
-            { value: 'mid', label: 'Mid (250–2000 Hz)' },
-            { value: 'treble', label: 'Treble (2–14 kHz)' },
-            { value: 'full', label: 'Full Spectrum' },
-        ], v => { cfg.range = v; });
-
-        addSelect(gMode, 'Mirror Direction', cfg.mirror, [
-            { value: 'up', label: 'Up Only' },
-            { value: 'down', label: 'Down Only' },
-            { value: 'both', label: 'Both (Mirrored)' },
-        ], v => { cfg.mirror = v; });
-        els.inspectorBody.appendChild(gMode);
-
-        const gGeo = makeGroup('Bars & Geometry');
-        addSlider(gGeo, 'Bar Count', cfg.barCount, 16, 256, 2, '', v => { cfg.barCount = v; });
-        addSlider(gGeo, 'Bar Width', cfg.barWidth, 1, 24, 1, 'px', v => { cfg.barWidth = v; });
-        addSlider(gGeo, 'Bar Gap', cfg.barGap, 0, 16, 1, 'px', v => { cfg.barGap = v; });
-        addSlider(gGeo, 'Corner Radius', cfg.cornerRadius, 0, 16, 1, 'px', v => { cfg.cornerRadius = v; });
-        addSlider(gGeo, 'Amplitude / Height', cfg.amplitude, 20, 420, 5, 'px', v => { cfg.amplitude = v; });
-        addSlider(gGeo, 'Ring Radius', cfg.radius, 40, 320, 4, 'px', v => { cfg.radius = v; });
-        els.inspectorBody.appendChild(gGeo);
-
-        const gPos = makeGroup('Position & Transform');
-        addSlider(gPos, 'Offset X', cfg.offsetX, -500, 500, 5, 'px', v => { cfg.offsetX = v; });
-        addSlider(gPos, 'Offset Y', cfg.offsetY, -500, 500, 5, 'px', v => { cfg.offsetY = v; });
-        addSlider(gPos, 'Rotation Angle', cfg.rotation, -180, 180, 5, '°', v => { cfg.rotation = v; });
-        addSlider(gPos, 'Scale', cfg.scale, 0.3, 2.0, 0.05, '×', v => { cfg.scale = v; });
-        els.inspectorBody.appendChild(gPos);
-
-        const gCol = makeGroup('Color & Image Fill');
-        addSelect(gCol, 'Fill Mode', cfg.colorMode, [
-            { value: 'solid', label: 'Solid Color' },
-            { value: 'gradient', label: 'Dual Gradient' },
-            { value: 'rainbow', label: 'Rainbow Cycle' },
-            { value: 'image', label: 'Image Mask Inside Bars' },
-        ], v => { cfg.colorMode = v; renderInspector(); });
-
-        if (cfg.colorMode === 'image') {
-            const imgKey = layerKey === 'bass' ? 'bassBarFill' : 'trebleBarFill';
-            addImageUpload(gCol, 'Upload Bar Texture Image', state.images[imgKey], img => {
-                state.images[imgKey] = img;
-            }, () => {
-                state.images[imgKey] = null;
-            });
-        } else {
-            addColor(gCol, 'Primary Color', cfg.color1, v => { cfg.color1 = v; });
-            if (cfg.colorMode === 'gradient') {
-                addColor(gCol, 'Secondary Color', cfg.color2, v => { cfg.color2 = v; });
+            const gC = makeGroup('Color & Image Fill', true);
+            addSelect(gC, 'Fill Mode', cfg.colorMode, [
+                { value: 'solid', label: 'Solid Color' }, { value: 'gradient', label: 'Dual Gradient' },
+                { value: 'rainbow', label: 'Rainbow Cycle' }, { value: 'image', label: 'Image Mask Inside Bars' },
+            ], v => { cfg.colorMode = v; renderInspector(); });
+            if (cfg.colorMode === 'image') {
+                const k = meta.id === 'bass' ? 'bassBarFill' : 'trebleBarFill';
+                addImageUpload(gC, 'Upload Bar Texture Image', state.images[k], img => { state.images[k] = img; }, () => { state.images[k] = null; });
+            } else {
+                addColor(gC, 'Primary Color', cfg.color1, v => { cfg.color1 = v; });
+                if (cfg.colorMode === 'gradient') addColor(gC, 'Secondary Color', cfg.color2, v => { cfg.color2 = v; });
             }
+            addSlider(gC, 'Glow Blur', cfg.glow, 0, 48, 1, 'px', v => { cfg.glow = v; });
+            els.inspectorBody.appendChild(gC);
+        } else if (meta.id === 'background') {
+            const gI = makeGroup('Background Image', true);
+            addImageUpload(gI, 'Upload Background Photo', state.images.background, img => { state.images.background = img; }, () => { state.images.background = null; });
+            addSlider(gI, 'Blur Amount', cfg.blur, 0, 28, 1, 'px', v => { cfg.blur = v; });
+            addSlider(gI, 'Darkness Overlay', cfg.dim, 0, 0.92, 0.04, '', v => { cfg.dim = v; });
+            addSlider(gI, 'Beat-Zoom Shake', cfg.beatZoom, 0, 0.25, 0.01, '', v => { cfg.beatZoom = v; });
+            addColor(gI, 'Gradient Start', cfg.color1, v => { cfg.color1 = v; });
+            addColor(gI, 'Gradient End', cfg.color2, v => { cfg.color2 = v; });
+            addColor(gI, 'Center Glow Color', cfg.glowColor, v => { cfg.glowColor = v; });
+            addCheckbox(gI, 'Retro Synthwave Grid', cfg.showGrid, v => { cfg.showGrid = v; });
+            els.inspectorBody.appendChild(gI);
+        } else if (meta.id === 'logo') {
+            const gL = makeGroup('Logo / Cover Art', true);
+            addImageUpload(gL, 'Upload Artist Photo / Logo', state.images.logo, img => { state.images.logo = img; }, () => { state.images.logo = null; });
+            addSelect(gL, 'Shape Crop', cfg.shape, [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }], v => { cfg.shape = v; });
+            addSlider(gL, 'Size', cfg.size, 50, 420, 5, 'px', v => { cfg.size = v; });
+            addSlider(gL, 'Bass-React Scale', cfg.beatReact, 0, 0.6, 0.02, '', v => { cfg.beatReact = v; });
+            addColor(gL, 'Border Color', cfg.borderColor, v => { cfg.borderColor = v; });
+            addSlider(gL, 'Border Width', cfg.borderWidth, 0, 14, 1, 'px', v => { cfg.borderWidth = v; });
+            addSlider(gL, 'Glow Blur', cfg.glowBlur, 0, 50, 2, 'px', v => { cfg.glowBlur = v; });
+            els.inspectorBody.appendChild(gL);
+        } else if (meta.id === 'particles') {
+            const gP = makeGroup('Particle Physics', true);
+            addSlider(gP, 'Count', cfg.count, 0, 220, 5, '', v => { cfg.count = v; initParticles(); });
+            addSelect(gP, 'Direction', cfg.direction, [
+                { value: 'radial', label: 'Radial Outward (Trap)' }, { value: 'hyperspace', label: 'Hyperspace Warp Streaks' },
+                { value: 'up', label: 'Float Up (Sparks)' }, { value: 'down', label: 'Fall Down (Rain/Snow)' },
+            ], v => { cfg.direction = v; initParticles(); });
+            addSlider(gP, 'Speed', cfg.speed, 0.1, 5.0, 0.1, '×', v => { cfg.speed = v; });
+            addSlider(gP, 'Beat Boost', cfg.beatBoost, 0, 6.0, 0.2, '×', v => { cfg.beatBoost = v; });
+            addSlider(gP, 'Size', cfg.size, 1, 8, 0.2, 'px', v => { cfg.size = v; });
+            addColor(gP, 'Color', cfg.color, v => { cfg.color = v; });
+            els.inspectorBody.appendChild(gP);
+        } else if (meta.id === 'text') {
+            const gT = makeGroup('Title, Clock & Branding', true);
+            addText(gT, 'Song Title', cfg.title, v => { cfg.title = v; }, 'Track Title');
+            addText(gT, 'Artist / Subtitle', cfg.artist, v => { cfg.artist = v; }, 'Nitish Khobragade');
+            addSlider(gT, 'Font Size', cfg.fontSize, 16, 72, 2, 'px', v => { cfg.fontSize = v; });
+            addColor(gT, 'Title Color', cfg.color, v => { cfg.color = v; });
+            addColor(gT, 'Subtitle Color', cfg.subColor, v => { cfg.subColor = v; });
+            addCheckbox(gT, 'Show Progress Bar', cfg.showProgress, v => { cfg.showProgress = v; });
+            addColor(gT, 'Progress Color', cfg.progressColor, v => { cfg.progressColor = v; });
+            addCheckbox(gT, 'Show Center Timer Clock', cfg.showClock, v => { cfg.showClock = v; });
+            addSlider(gT, 'Clock Offset Y', cfg.clockOffsetY ?? 112, -300, 350, 5, 'px', v => { cfg.clockOffsetY = v; });
+            addCheckbox(gT, 'Show Channel Handle', cfg.showWatermark, v => { cfg.showWatermark = v; });
+            addText(gT, 'Channel Handle', cfg.watermark, v => { cfg.watermark = v; }, '@NMusicBay');
+            els.inspectorBody.appendChild(gT);
         }
-        addSlider(gCol, 'Glow / Shadow Blur', cfg.glow, 0, 48, 1, 'px', v => { cfg.glow = v; });
-        addSlider(gCol, 'Opacity', cfg.opacity, 0.1, 1.0, 0.05, '', v => { cfg.opacity = v; });
-        els.inspectorBody.appendChild(gCol);
-    }
-
-    function renderBackgroundInspector(cfg) {
-        const gImg = makeGroup('Custom Background Image');
-        addImageUpload(gImg, 'Upload Background Photo', state.images.background, img => {
-            state.images.background = img;
-        }, () => {
-            state.images.background = null;
-        });
-        addSlider(gImg, 'Blur Amount', cfg.blur, 0, 28, 1, 'px', v => { cfg.blur = v; });
-        addSlider(gImg, 'Darkness Overlay', cfg.dim, 0, 0.92, 0.04, '', v => { cfg.dim = v; });
-        addSlider(gImg, 'Beat-Zoom Shake', cfg.beatZoom, 0, 0.25, 0.01, '', v => { cfg.beatZoom = v; });
-        els.inspectorBody.appendChild(gImg);
-
-        const gGrad = makeGroup('Gradient & Atmosphere');
-        addColor(gGrad, 'Gradient Start', cfg.color1, v => { cfg.color1 = v; });
-        addColor(gGrad, 'Gradient End', cfg.color2, v => { cfg.color2 = v; });
-        addColor(gGrad, 'Center Glow Color', cfg.glowColor, v => { cfg.glowColor = v; });
-        addCheckbox(gGrad, 'Retro Synthwave Grid', cfg.showGrid, v => { cfg.showGrid = v; });
-        els.inspectorBody.appendChild(gGrad);
-    }
-
-    function renderLogoInspector(cfg) {
-        const gImg = makeGroup('Center Logo / Cover Art');
-        addImageUpload(gImg, 'Upload Artist Photo / Logo', state.images.logo, img => {
-            state.images.logo = img;
-        }, () => {
-            state.images.logo = null;
-        });
-        addSelect(gImg, 'Crop Shape', cfg.shape, [
-            { value: 'circle', label: 'Circle' },
-            { value: 'rounded', label: 'Rounded Square' },
-            { value: 'square', label: 'Sharp Square' },
-        ], v => { cfg.shape = v; });
-        addSlider(gImg, 'Size', cfg.size, 50, 420, 5, 'px', v => { cfg.size = v; });
-        addSlider(gImg, 'Offset X', cfg.offsetX, -450, 450, 5, 'px', v => { cfg.offsetX = v; });
-        addSlider(gImg, 'Offset Y', cfg.offsetY, -450, 450, 5, 'px', v => { cfg.offsetY = v; });
-        els.inspectorBody.appendChild(gImg);
-
-        const gMotion = makeGroup('Motion & Border');
-        addSlider(gMotion, 'Bass-React Scale', cfg.beatReact, 0, 0.6, 0.02, '', v => { cfg.beatReact = v; });
-        addSlider(gMotion, 'Spin Speed', cfg.rotationSpeed, -90, 90, 2, '°/s', v => { cfg.rotationSpeed = v; });
-        addColor(gMotion, 'Border / Glow Color', cfg.borderColor, v => { cfg.borderColor = v; });
-        addSlider(gMotion, 'Border Width', cfg.borderWidth, 0, 14, 1, 'px', v => { cfg.borderWidth = v; });
-        addSlider(gMotion, 'Glow Blur', cfg.glowBlur, 0, 50, 2, 'px', v => { cfg.glowBlur = v; });
-        els.inspectorBody.appendChild(gMotion);
-    }
-
-    function renderParticlesInspector(cfg) {
-        const g = makeGroup('Particle Physics');
-        addSlider(g, 'Particle Count', cfg.count, 0, 220, 5, '', v => { cfg.count = v; initParticles(); });
-        addSelect(g, 'Direction', cfg.direction, [
-            { value: 'radial', label: 'Radial Outward (Trap)' },
-            { value: 'hyperspace', label: 'Hyperspace Warp Streaks' },
-            { value: 'up', label: 'Float Up (Sparks)' },
-            { value: 'down', label: 'Fall Down (Rain / Snow)' },
-        ], v => { cfg.direction = v; initParticles(); });
-        addSlider(g, 'Base Speed', cfg.speed, 0.1, 5.0, 0.1, '×', v => { cfg.speed = v; });
-        addSlider(g, 'Beat Boost Multiplier', cfg.beatBoost, 0, 6.0, 0.2, '×', v => { cfg.beatBoost = v; });
-        addSlider(g, 'Particle Size', cfg.size, 1, 8, 0.2, 'px', v => { cfg.size = v; });
-        addSlider(g, 'Glow Blur', cfg.glow, 0, 32, 1, 'px', v => { cfg.glow = v; });
-        addColor(g, 'Color', cfg.color, v => { cfg.color = v; });
-        els.inspectorBody.appendChild(g);
-    }
-
-    function renderTextInspector(cfg) {
-        const g = makeGroup('Song Title & Branding');
-        addText(g, 'Song Title', cfg.title, v => { cfg.title = v; }, 'Enter track title');
-        addText(g, 'Artist / Subtitle', cfg.artist, v => { cfg.artist = v; }, 'Enter artist name');
-        addSlider(g, 'Font Size', cfg.fontSize, 16, 72, 2, 'px', v => { cfg.fontSize = v; });
-        addColor(g, 'Title Color', cfg.color, v => { cfg.color = v; });
-        addColor(g, 'Subtitle Color', cfg.subColor, v => { cfg.subColor = v; });
-        addSlider(g, 'Offset X', cfg.offsetX, -450, 450, 5, 'px', v => { cfg.offsetX = v; });
-        addSlider(g, 'Offset Y', cfg.offsetY, -450, 450, 5, 'px', v => { cfg.offsetY = v; });
-        els.inspectorBody.appendChild(g);
-
-        const gExtra = makeGroup('Progress Bar & Watermark');
-        addCheckbox(gExtra, 'Show Audio Progress Bar', cfg.showProgress, v => { cfg.showProgress = v; });
-        addColor(gExtra, 'Progress Color', cfg.progressColor, v => { cfg.progressColor = v; });
-        addCheckbox(gExtra, 'Show Channel Handle', cfg.showWatermark, v => { cfg.showWatermark = v; });
-        addText(gExtra, 'Channel Handle', cfg.watermark, v => { cfg.watermark = v; }, '@NMusicBay');
-        els.inspectorBody.appendChild(gExtra);
     }
 
     // ---------- Event Binding ----------
+    function closeAllMobileDrawers() {
+        els.leftPanel.classList.add('-translate-x-full');
+        els.rightPanel.classList.add('translate-x-full');
+        els.panelBackdrop.classList.add('hidden');
+    }
+
+    function openLeftDrawer(tab) {
+        if (tab) switchLeftTab(tab);
+        els.rightPanel.classList.add('translate-x-full');
+        els.leftPanel.classList.remove('-translate-x-full');
+        els.panelBackdrop.classList.remove('hidden');
+    }
+
+    function openRightDrawer() {
+        els.leftPanel.classList.add('-translate-x-full');
+        els.rightPanel.classList.remove('translate-x-full');
+        els.panelBackdrop.classList.remove('hidden');
+    }
+
     function bindEvents() {
-        // Aspect Ratio / Resolution / FPS
-        els.mode16x9Btn.addEventListener('click', () => {
-            state.aspect = '16:9';
-            updateCanvasResolution();
-        });
-        els.mode9x16Btn.addEventListener('click', () => {
-            state.aspect = '9:16';
-            updateCanvasResolution();
-        });
-        els.resolutionSelect.addEventListener('change', e => {
-            state.resolution = Number(e.target.value);
-            updateCanvasResolution();
-        });
-        els.fpsSelect.addEventListener('change', e => {
-            state.fps = Number(e.target.value);
-            showToast(`Target FPS set to ${state.fps}`, 'info');
+        els.mode16x9Btn.addEventListener('click', () => { state.aspect = '16:9'; updateCanvasResolution(); });
+        els.mode9x16Btn.addEventListener('click', () => { state.aspect = '9:16'; updateCanvasResolution(); });
+        els.resolutionSelect.addEventListener('change', e => { state.resolution = Number(e.target.value); updateCanvasResolution(); });
+        els.fpsSelect.addEventListener('change', e => { state.fps = Number(e.target.value); showToast(`FPS: ${state.fps}`, 'info'); });
+        els.perfModeSelect.value = state.perfMode;
+        els.perfModeSelect.addEventListener('change', e => {
+            state.perfMode = e.target.value; initParticles();
+            showToast(`Quality: ${state.perfMode.toUpperCase()}`, 'info');
         });
 
-        // Audio Sources
         els.demoBeatBtn.addEventListener('click', () => {
             state.sourceMode = 'demo';
             els.nowPlayingTitle.textContent = 'Midnight Pulse (Demo Synth)';
-            els.nowPlayingSub.textContent = '124 BPM Trap Beat • Built-in Generator';
+            els.nowPlayingSub.textContent = 'Nitish Khobragade • NMusicBay';
             playAudio();
         });
-
-        els.audioUploadInput.addEventListener('change', e => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            ensureAudioContext();
-            const url = URL.createObjectURL(file);
-            els.audioElement.src = url;
-            state.sourceMode = 'file';
-            state.audioFileName = file.name.replace(/\.[^/.]+$/, '');
-            state.config.text.title = state.audioFileName;
-            els.nowPlayingTitle.textContent = state.audioFileName;
-            els.nowPlayingSub.textContent = `Local File • ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-            if (state.selectedLayer === 'text') renderInspector();
-            playAudio();
-            showToast(`Loaded: ${file.name}`, 'success');
+        els.audioUploadInput.addEventListener('change', e => { addFilesToJukebox(e.target.files, true); e.target.value = ''; });
+        els.jukeboxAddInput.addEventListener('change', e => { addFilesToJukebox(e.target.files, state.sourceMode === 'demo'); e.target.value = ''; });
+        els.jukeboxClearBtn.addEventListener('click', () => {
+            state.jukebox.forEach(t => URL.revokeObjectURL(t.url));
+            state.jukebox = []; state.jukeboxIndex = -1; renderJukeboxList(); showToast('JukeBox cleared', 'info');
         });
+        els.jukeboxAutoPlayToggle.addEventListener('change', e => { state.jukeboxAutoPlay = e.target.checked; });
 
-        // Transport Controls
+        els.shuffleModeSelect.addEventListener('change', e => {
+            state.shuffleMode = e.target.value; state.shuffleElapsed = 0;
+            showToast(state.shuffleMode === 'single' ? 'Single preset locked' : `Shuffle active: ${state.shuffleMode}`, 'info');
+        });
+        els.shuffleIntervalSelect.addEventListener('change', e => { state.shuffleInterval = e.target.value; state.shuffleElapsed = 0; });
+
         els.playPauseBtn.addEventListener('click', togglePlay);
         els.centerPlayOverlayBtn.addEventListener('click', togglePlay);
-        els.restartBtn.addEventListener('click', restartAudio);
+        els.prevTrackBtn.addEventListener('click', prevTrack);
+        els.nextTrackBtn.addEventListener('click', nextTrack);
+        els.skipBackBtn.addEventListener('click', () => skipSeconds(-10));
+        els.skipFwdBtn.addEventListener('click', () => skipSeconds(10));
         els.loopBtn.addEventListener('click', () => {
             state.loop = !state.loop;
-            els.audioElement.loop = state.loop;
+            els.audioElement.loop = state.jukebox.length <= 1 && state.loop;
             els.loopBtn.className = state.loop
                 ? 'w-8 h-8 rounded-lg border border-cyan-500/50 bg-cyan-500/15 text-cyan-300 transition flex items-center justify-center shrink-0'
                 : 'w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-500 transition flex items-center justify-center shrink-0';
         });
-
         els.seekBar.addEventListener('input', e => {
             const pct = Number(e.target.value) / 100;
-            if (state.sourceMode === 'file' && isFinite(els.audioElement.duration)) {
-                els.audioElement.currentTime = pct * els.audioElement.duration;
-            } else {
-                state.demoElapsed = pct * state.demoDuration;
-            }
+            if (state.sourceMode === 'file' && isFinite(els.audioElement.duration)) els.audioElement.currentTime = pct * els.audioElement.duration;
+            else state.demoElapsed = pct * state.demoDuration;
         });
-
         els.volumeSlider.addEventListener('input', e => {
-            state.volume = Number(e.target.value);
-            state.muted = state.volume === 0;
+            state.volume = Number(e.target.value); state.muted = state.volume === 0;
             if (gainNode) gainNode.gain.value = state.volume;
-            els.volumeIcon.className = state.muted
-                ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
-                : 'fa-solid fa-volume-high text-xs';
+            els.volumeIcon.className = state.muted ? 'fa-solid fa-volume-xmark text-xs text-rose-400' : 'fa-solid fa-volume-high text-xs';
         });
-
         els.muteBtn.addEventListener('click', () => {
-            state.muted = !state.muted;
-            if (gainNode) gainNode.gain.value = state.muted ? 0 : state.volume;
-            els.volumeIcon.className = state.muted
-                ? 'fa-solid fa-volume-xmark text-xs text-rose-400'
-                : 'fa-solid fa-volume-high text-xs';
+            state.muted = !state.muted; if (gainNode) gainNode.gain.value = state.muted ? 0 : state.volume;
+            els.volumeIcon.className = state.muted ? 'fa-solid fa-volume-xmark text-xs text-rose-400' : 'fa-solid fa-volume-high text-xs';
         });
 
         els.audioElement.addEventListener('ended', () => {
-            if (!state.loop) {
-                pauseAudio();
-                if (state.isRecording) stopRecording();
+            if (state.jukebox.length > 1 && state.jukeboxAutoPlay) {
+                if (state.jukeboxIndex + 1 < state.jukebox.length) { playJukeboxTrack(state.jukeboxIndex + 1); return; }
+                if (state.loop) { playJukeboxTrack(0); return; }
             }
+            if (!state.loop) { pauseAudio(); if (state.isRecording) stopRecording(); }
         });
 
-        // Snapshot PNG & Fullscreen
         els.snapshotBtn.addEventListener('click', () => {
-            const link = document.createElement('a');
-            link.download = `visualizer-frame-${Date.now()}.png`;
-            link.href = canvas().toDataURL('image/png');
-            link.click();
-            showToast('Frame snapshot saved as PNG!', 'success');
+            const a = document.createElement('a'); a.download = `nmusicbay-frame-${Date.now()}.png`; a.href = canvas().toDataURL('image/png'); a.click();
+            showToast('Frame saved as PNG!', 'success');
         });
-
         els.fullscreenBtn.addEventListener('click', () => {
-            if (!document.fullscreenElement) {
-                els.canvasStage.requestFullscreen?.().catch(() => {});
-            } else {
-                document.exitFullscreen?.().catch(() => {});
-            }
+            if (!document.fullscreenElement) els.canvasStage.requestFullscreen?.().catch(() => {});
+            else document.exitFullscreen?.().catch(() => {});
         });
 
-        // Export Video Recording
         els.exportVideoBtn.addEventListener('click', toggleRecording);
         els.stopRecordBtn.addEventListener('click', stopRecording);
+        els.closeExportModalBtn.addEventListener('click', closeExportModal);
+        els.cancelExportBtn.addEventListener('click', closeExportModal);
+        els.copyMetadataBtn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(buildMetadataText()).then(() => showToast('Copyright credits copied!', 'success')).catch(() => showToast('Copy failed', 'error'));
+        });
+        els.confirmExportBtn.addEventListener('click', () => {
+            closeExportModal();
+            startRecording({
+                fileName: els.expFileName.value,
+                presetSize: els.expPresetSize.value,
+                fps: els.expFps.value,
+                bitrateMbps: els.expBitrate.value,
+                codec: els.expCodec.value,
+                includeAudio: els.expIncludeAudio.checked,
+                saveMetaSidecar: els.expSaveMetaSidecar.checked,
+            });
+        });
+        els.exportModal.addEventListener('click', e => { if (e.target === els.exportModal) closeExportModal(); });
 
-        // Left Panel Tabs & Search
-        els.tabPresetsBtn.addEventListener('click', () => {
-            els.tabPresetsBtn.classList.add('active-left-tab');
-            els.tabLayersBtn.classList.remove('active-left-tab');
-            els.presetsView.classList.remove('hidden');
-            els.layersView.classList.add('hidden');
-        });
-        els.tabLayersBtn.addEventListener('click', () => {
-            els.tabLayersBtn.classList.add('active-left-tab');
-            els.tabPresetsBtn.classList.remove('active-left-tab');
-            els.layersView.classList.remove('hidden');
-            els.presetsView.classList.add('hidden');
-            renderLayerTree();
-        });
+        els.tabPresetsBtn.addEventListener('click', () => switchLeftTab('presets'));
+        els.tabJukeboxBtn.addEventListener('click', () => switchLeftTab('jukebox'));
+        els.tabLayersBtn.addEventListener('click', () => switchLeftTab('layers'));
         els.presetSearchInput.addEventListener('input', e => renderPresetGrid(e.target.value));
 
-        // FFT & Smoothing
-        els.fftSizeSelect.addEventListener('change', e => {
-            state.fftSize = Number(e.target.value);
-            updateAnalyserSettings();
-        });
-        els.smoothingSlider.addEventListener('input', e => {
-            state.smoothing = Number(e.target.value);
-            els.smoothingVal.textContent = state.smoothing.toFixed(2);
-            updateAnalyserSettings();
-        });
+        els.fftSizeSelect.value = String(state.fftSize);
+        els.fftSizeSelect.addEventListener('change', e => { state.fftSize = Number(e.target.value); updateAnalyserSettings(); });
+        els.smoothingSlider.addEventListener('input', e => { state.smoothing = Number(e.target.value); els.smoothingVal.textContent = state.smoothing.toFixed(2); updateAnalyserSettings(); });
 
-        // Inspector Header Toggle
-        els.inspectorVisibleToggle.addEventListener('change', e => {
-            state.config[state.selectedLayer].visible = e.target.checked;
-            renderLayerTree();
-        });
-
+        els.inspectorVisibleToggle.addEventListener('change', e => { state.config[state.selectedLayer].visible = e.target.checked; renderLayerTree(); });
         els.resetPresetBtn.addEventListener('click', () => applyPreset(state.activePresetId));
-        els.randomizeBtn.addEventListener('click', () => {
-            const p = PRESETS[Math.floor(Math.random() * PRESETS.length)];
-            applyPreset(p.id);
+        els.randomizeBtn.addEventListener('click', () => applyPreset(PRESETS[Math.floor(Math.random() * PRESETS.length)].id));
+
+        els.toggleLeftPanelBtn.addEventListener('click', () => openLeftDrawer());
+        els.toggleRightPanelBtn.addEventListener('click', openRightDrawer);
+        els.closeLeftPanelBtn.addEventListener('click', closeAllMobileDrawers);
+        els.closeRightPanelBtn.addEventListener('click', closeAllMobileDrawers);
+        els.panelBackdrop.addEventListener('click', closeAllMobileDrawers);
+
+        document.querySelectorAll('[data-mob-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const t = btn.dataset.mobTab;
+                if (t === 'inspector') openRightDrawer();
+                else openLeftDrawer(t);
+            });
         });
 
-        // Mobile Drawer Controls
-        const closeMobilePanels = () => {
-            els.leftPanel.classList.add('-translate-x-full');
-            els.rightPanel.classList.add('translate-x-full');
-            els.panelBackdrop.classList.add('hidden');
-        };
-        els.toggleLeftPanelBtn.addEventListener('click', () => {
-            els.rightPanel.classList.add('translate-x-full');
-            els.leftPanel.classList.toggle('-translate-x-full');
-            els.panelBackdrop.classList.toggle('hidden', els.leftPanel.classList.contains('-translate-x-full'));
-        });
-        els.toggleRightPanelBtn.addEventListener('click', () => {
-            els.leftPanel.classList.add('-translate-x-full');
-            els.rightPanel.classList.toggle('translate-x-full');
-            els.panelBackdrop.classList.toggle('hidden', els.rightPanel.classList.contains('translate-x-full'));
-        });
-        els.panelBackdrop.addEventListener('click', closeMobilePanels);
-
-        // Spacebar Play/Pause shortcut
         document.addEventListener('keydown', e => {
             if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-                e.preventDefault();
-                togglePlay();
+                e.preventDefault(); togglePlay();
             }
         });
     }
@@ -2054,6 +2030,7 @@
         buildDefaultBarTexture();
         renderPresetFilters();
         renderPresetGrid();
+        renderJukeboxList();
         renderLayerTree();
         renderInspector();
         updateCanvasResolution();

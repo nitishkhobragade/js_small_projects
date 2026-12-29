@@ -2,10 +2,12 @@
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="author" content="Nitish Khobragade" />
-    <meta name="description" content="Avee-style browser-based Audio Visualizer Studio with 22+ presets, separate Bass and Treble spectrums, custom image/logo layers, 16:9 YouTube & 9:16 Reel modes, built-in synth demo beat, and WebM video export." />
-    <title>Audio Visualizer Studio | Avee-Style Music Visualizer</title>
+    <meta name="copyright" content="NMusicBay" />
+    <meta name="description" content="NMusicBay Audio Visualizer Studio by Nitish Khobragade — Avee-style music visualizer with 58+ Poweramp/YouTube presets, Twin Circles, JukeBox Mode, Preset/Bars Shuffle, Measure Rot/Scale/Pos controls, Metadata Copyright export, and mobile-optimized Eco performance mode." />
+    <meta name="keywords" content="Audio Visualizer Studio, Avee Player web, Poweramp visualizer, JukeBox video maker, NMusicBay, Nitish Khobragade, Web Audio API visualizer, online music spectrum generator, bass treble visualizer" />
+    <title>Audio Visualizer Studio | NMusicBay &bull; Nitish Khobragade</title>
     <link rel="icon" type="image/png" href="../logo-n.png" />
 
     <!-- Fonts -->
@@ -43,99 +45,104 @@
 
     <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="bg-studio-950 text-slate-100 font-sans antialiased h-screen overflow-hidden flex flex-col select-none">
+<body class="bg-studio-950 text-slate-100 font-sans antialiased studio-viewport overflow-hidden flex flex-col select-none">
 
     <!-- ==================== TOP STUDIO HEADER ==================== -->
-    <header class="shrink-0 h-14 border-b border-slate-800/90 bg-studio-900/95 backdrop-blur px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <header class="shrink-0 h-14 border-b border-slate-800/90 bg-studio-900/95 backdrop-blur px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30">
         <!-- Left: Back + Brand -->
-        <div class="flex items-center gap-2.5 min-w-0">
-            <a href="../index.html" title="Back to all JavaScript Projects"
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="../index.html" title="Back to Home"
                 class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/60 transition shrink-0">
                 <i class="fa-solid fa-arrow-left text-xs"></i>
             </a>
             <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
                 <i class="fa-solid fa-wave-square text-white text-sm"></i>
             </div>
-            <div class="min-w-0 hidden sm:block">
-                <h1 class="text-sm font-bold leading-tight truncate tracking-tight">Audio Visualizer Studio</h1>
-                <p class="text-[10px] text-slate-400 truncate">Avee-Style Editor &bull; Web Audio API &bull; Client-Side</p>
+            <div class="min-w-0 hidden md:block">
+                <h1 class="text-sm font-bold leading-tight truncate tracking-tight">NMusicBay Visualizer</h1>
+                <p class="text-[10px] text-slate-400 truncate">By Nitish Khobragade &bull; Avee / Poweramp Studio</p>
             </div>
         </div>
 
-        <!-- Center: Aspect Mode, Resolution, FPS -->
-        <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-            <!-- Mode Switcher -->
+        <!-- Center: Aspect Mode, Performance, FPS -->
+        <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
             <div class="flex items-center bg-studio-950 p-0.5 rounded-lg border border-slate-800 shrink-0" role="group" aria-label="Aspect Ratio">
-                <button id="mode16x9Btn" type="button" class="hdr-tab active-hdr-tab" title="YouTube Video Mode (16:9)">
+                <button id="mode16x9Btn" type="button" class="hdr-tab active-hdr-tab" title="YouTube 16:9">
                     <i class="fa-brands fa-youtube text-[11px] text-rose-400"></i>
-                    <span class="hidden md:inline">16:9</span>
+                    <span class="hidden sm:inline">16:9</span>
                 </button>
-                <button id="mode9x16Btn" type="button" class="hdr-tab" title="Instagram Reel / Shorts Mode (9:16)">
+                <button id="mode9x16Btn" type="button" class="hdr-tab" title="Insta Reel / Shorts 9:16">
                     <i class="fa-solid fa-mobile-screen text-[11px] text-fuchsia-400"></i>
-                    <span class="hidden md:inline">9:16</span>
+                    <span class="hidden sm:inline">9:16</span>
                 </button>
             </div>
 
-            <!-- Resolution Select -->
             <select id="resolutionSelect" aria-label="Output resolution"
                 class="hidden sm:block h-8 px-2 rounded-lg text-[11px] font-mono bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
-                <option value="720">720p (HD)</option>
-                <option value="1080">1080p (FHD)</option>
+                <option value="720">720p</option>
+                <option value="1080">1080p</option>
             </select>
 
-            <!-- FPS Selector -->
             <select id="fpsSelect" aria-label="Target frame rate"
-                class="h-8 px-2 rounded-lg text-[11px] font-mono bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
+                class="hidden md:block h-8 px-2 rounded-lg text-[11px] font-mono bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
                 <option value="24">24 FPS</option>
                 <option value="30" selected>30 FPS</option>
                 <option value="60">60 FPS</option>
             </select>
+
+            <!-- Performance Mode Selector (Fixes lag on slower phones!) -->
+            <select id="perfModeSelect" aria-label="Performance quality" title="Performance mode (Eco skips heavy blurs for smooth mobile FPS)"
+                class="h-8 px-1.5 sm:px-2 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-studio-950 border border-slate-800 text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer shrink-0">
+                <option value="eco">Eco (Fast)</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="ultra">Ultra Glow</option>
+            </select>
         </div>
 
-        <!-- Right: Audio Upload, Demo Beat, Export Video -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button id="demoBeatBtn" type="button" title="Toggle built-in procedural demo synth beat"
-                class="h-8 px-2.5 rounded-lg text-[11px] font-semibold border border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/25 transition flex items-center gap-1.5">
+        <!-- Right: Demo Beat, Upload Audio (Single or Multi for Jukebox), Export -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button id="demoBeatBtn" type="button" title="Play built-in demo synth beat"
+                class="h-8 px-2 rounded-lg text-[11px] font-semibold border border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/25 transition flex items-center gap-1">
                 <i class="fa-solid fa-bolt text-[10px]"></i>
-                <span class="hidden sm:inline">Demo Beat</span>
+                <span class="hidden lg:inline">Demo</span>
             </button>
 
-            <label for="audioUploadInput" title="Upload MP3, WAV, or OGG audio"
-                class="h-8 px-2.5 rounded-lg text-[11px] font-semibold border border-slate-700 bg-studio-800 text-slate-200 hover:border-cyan-500 hover:text-cyan-300 transition flex items-center gap-1.5 cursor-pointer">
+            <label for="audioUploadInput" title="Upload single or multiple MP3/WAV/OGG files (multi-select activates JukeBox Mode!)"
+                class="h-8 px-2 rounded-lg text-[11px] font-semibold border border-slate-700 bg-studio-800 text-slate-200 hover:border-cyan-500 hover:text-cyan-300 transition flex items-center gap-1 cursor-pointer">
                 <i class="fa-solid fa-upload text-[10px]"></i>
-                <span class="hidden md:inline">Upload Audio</span>
-                <input id="audioUploadInput" type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,audio/*" class="hidden" />
+                <span class="hidden lg:inline">Audio / JukeBox</span>
+                <input id="audioUploadInput" type="file" multiple accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,audio/*" class="hidden" />
             </label>
 
-            <button id="exportVideoBtn" type="button" title="Record canvas + audio and download WebM video"
-                class="h-8 px-3 rounded-lg text-[11px] font-bold bg-gradient-to-r from-cyan-500 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/20 transition flex items-center gap-1.5">
+            <button id="exportVideoBtn" type="button" title="Export Video with Metadata & Copyright"
+                class="h-8 px-2.5 sm:px-3 rounded-lg text-[11px] font-bold bg-gradient-to-r from-cyan-500 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/20 transition flex items-center gap-1.5">
                 <i id="exportBtnIcon" class="fa-solid fa-video text-[10px]"></i>
-                <span id="exportBtnText">Export</span>
+                <span id="exportBtnText" class="hidden sm:inline">Export</span>
             </button>
 
-            <!-- Mobile Panel Toggles -->
-            <button id="toggleLeftPanelBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg border border-slate-700 bg-studio-800 text-slate-300 flex items-center justify-center" title="Presets & Layers">
+            <!-- Mobile Panel Toggles (kept clean on small screens) -->
+            <button id="toggleLeftPanelBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg border border-slate-700 bg-studio-800 text-cyan-300 flex items-center justify-center" title="Presets, JukeBox & Layers">
                 <i class="fa-solid fa-layer-group text-xs"></i>
             </button>
-            <button id="toggleRightPanelBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg border border-slate-700 bg-studio-800 text-slate-300 flex items-center justify-center" title="Layer Inspector">
+            <button id="toggleRightPanelBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg border border-slate-700 bg-studio-800 text-fuchsia-300 flex items-center justify-center" title="Layer Inspector">
                 <i class="fa-solid fa-sliders text-xs"></i>
             </button>
         </div>
     </header>
 
-    <!-- Recording Status Banner (shown during MediaRecorder capture) -->
-    <div id="recordingBanner" class="hidden shrink-0 px-4 py-1.5 bg-rose-950/90 border-b border-rose-500/40 flex items-center justify-between gap-3 text-xs z-30">
-        <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-            <span class="font-bold text-rose-200">RECORDING WEBM</span>
-            <span id="recTimer" class="font-mono text-rose-100 bg-rose-900/70 px-2 py-0.5 rounded">00:00</span>
-            <span id="recSizeLabel" class="font-mono text-rose-300/90 text-[11px] hidden sm:inline">0.0 MB</span>
+    <!-- Recording Status Banner -->
+    <div id="recordingBanner" class="hidden shrink-0 px-3 sm:px-4 py-1.5 bg-rose-950/95 border-b border-rose-500/40 flex items-center justify-between gap-2 text-xs z-30">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+            <span class="font-bold text-rose-200">REC</span>
+            <span id="recTimer" class="font-mono text-rose-100 bg-rose-900/70 px-1.5 py-0.5 rounded text-[11px]">00:00</span>
+            <span id="recSizeLabel" class="font-mono text-rose-300/90 text-[10px] hidden sm:inline">0.0 MB</span>
         </div>
-        <div class="flex items-center gap-3">
-            <div class="hidden sm:block w-36 h-1.5 rounded-full bg-rose-900 overflow-hidden">
+        <div class="flex items-center gap-2.5">
+            <div class="hidden sm:block w-32 h-1.5 rounded-full bg-rose-900 overflow-hidden">
                 <div id="recProgressBar" class="h-full bg-gradient-to-r from-rose-400 to-amber-300 transition-all duration-200" style="width: 0%;"></div>
             </div>
-            <button id="stopRecordBtn" type="button" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition flex items-center gap-1">
+            <button id="stopRecordBtn" type="button" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] transition flex items-center gap-1 shrink-0">
                 <i class="fa-solid fa-stop text-[9px]"></i>
                 Stop &amp; Save
             </button>
@@ -143,54 +150,117 @@
     </div>
 
     <!-- Mobile Backdrop -->
-    <div id="panelBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-30 lg:hidden"></div>
+    <div id="panelBackdrop" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-30 lg:hidden"></div>
 
     <!-- ==================== 3-PANEL STUDIO WORKSPACE ==================== -->
     <div class="flex-1 min-h-0 flex overflow-hidden relative">
 
-        <!-- ========== LEFT PANEL: Presets & Layer Stack ========== -->
+        <!-- ========== LEFT PANEL: Presets | JukeBox | Layers ========== -->
         <aside id="leftPanel"
-            class="fixed inset-y-0 left-0 top-14 w-[280px] z-40 transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[270px] xl:w-[290px] bg-studio-900 border-r border-slate-800 flex flex-col min-h-0 shrink-0">
+            class="fixed inset-y-0 left-0 top-14 w-[310px] max-w-[92vw] z-40 transform -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[290px] xl:w-[305px] bg-studio-900 border-r border-slate-800 flex flex-col min-h-0 shrink-0">
 
-            <!-- Left Tabs: Presets | Layers -->
-            <div class="grid grid-cols-2 p-2 gap-1 border-b border-slate-800 shrink-0">
+            <div class="flex items-center justify-between px-2.5 pt-2 pb-1 lg:hidden border-b border-slate-800/70">
+                <span class="text-xs font-bold text-slate-200">Studio Library</span>
+                <button id="closeLeftPanelBtn" type="button" class="w-7 h-7 rounded-lg text-slate-400 hover:text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- 3 Tabs: Presets | JukeBox | Layers -->
+            <div class="grid grid-cols-3 p-1.5 gap-1 border-b border-slate-800 shrink-0">
                 <button id="tabPresetsBtn" type="button" class="left-tab active-left-tab">
-                    <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
-                    Presets (<span id="presetCount">22</span>)
+                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                    <span>Presets (<span id="presetCount">67</span>)</span>
+                </button>
+                <button id="tabJukeboxBtn" type="button" class="left-tab">
+                    <i class="fa-solid fa-list-ol text-[10px]"></i>
+                    <span>JukeBox (<span id="jukeboxCount">0</span>)</span>
                 </button>
                 <button id="tabLayersBtn" type="button" class="left-tab">
-                    <i class="fa-solid fa-layer-group text-[11px]"></i>
-                    Layers
+                    <i class="fa-solid fa-layer-group text-[10px]"></i>
+                    <span>Layers</span>
                 </button>
             </div>
 
-            <!-- Presets View -->
+            <!-- Presets View + Preset/Bars Shuffle Controls -->
             <div id="presetsView" class="flex-1 min-h-0 flex flex-col">
                 <div class="p-2.5 space-y-2 border-b border-slate-800/70 shrink-0">
+                    <!-- Shuffle Mode Control (Single / Full Preset Shuffle / Bars Shuffle) -->
+                    <div class="rounded-lg bg-studio-950 border border-slate-800 p-2 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+                                <i class="fa-solid fa-shuffle text-[9px]"></i> Visual Mode
+                            </span>
+                            <select id="shuffleIntervalSelect" class="bg-studio-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] font-mono text-slate-200 focus:outline-none">
+                                <option value="10">Every 10s</option>
+                                <option value="20" selected>Every 20s</option>
+                                <option value="30">Every 30s</option>
+                                <option value="60">Every 60s</option>
+                                <option value="track">On Song Change</option>
+                            </select>
+                        </div>
+                        <select id="shuffleModeSelect" class="insp-select text-[11px]">
+                            <option value="single">Single Preset (Locked)</option>
+                            <option value="presets">Shuffle Full Presets</option>
+                            <option value="bars">Shuffle Bars &amp; Colors Only</option>
+                        </select>
+                    </div>
+
                     <div class="relative">
                         <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-500"></i>
-                        <input id="presetSearchInput" type="search" placeholder="Search 22 presets..."
+                        <input id="presetSearchInput" type="search" placeholder="Search 67 presets..."
                             class="w-full pl-7 pr-2.5 py-1.5 text-xs rounded-lg bg-studio-950 border border-slate-800 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div id="presetFilterChips" class="flex flex-wrap gap-1"></div>
                 </div>
-                <div id="presetGrid" class="flex-1 overflow-y-auto studio-scroll p-2.5 space-y-2"></div>
+                <div id="presetGrid" class="flex-1 overflow-y-auto studio-scroll p-2.5 space-y-1.5"></div>
+            </div>
+
+            <!-- JukeBox Playlist View (Multi-Song Mode) -->
+            <div id="jukeboxView" class="hidden flex-1 min-h-0 flex flex-col">
+                <div class="p-2.5 border-b border-slate-800/70 space-y-2 shrink-0">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-bold text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-compact-disc text-fuchsia-400"></i>
+                            JukeBox Playlist
+                        </span>
+                        <span id="jukeboxTotalDur" class="font-mono text-[10px] text-cyan-400">0:00 total</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <label for="jukeboxAddInput" class="py-1.5 px-2 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer hover:bg-cyan-500/25 transition">
+                            <i class="fa-solid fa-plus text-[10px]"></i> Add Songs
+                            <input id="jukeboxAddInput" type="file" multiple accept="audio/*" class="hidden" />
+                        </label>
+                        <button id="jukeboxClearBtn" type="button" class="py-1.5 px-2 rounded-lg bg-studio-800 border border-slate-700 text-slate-300 text-[11px] font-semibold hover:text-rose-400 hover:border-rose-500/40 transition">
+                            <i class="fa-solid fa-trash-can text-[10px] mr-1"></i>Clear
+                        </button>
+                    </div>
+                    <label class="flex items-center justify-between text-[10px] text-slate-400 cursor-pointer">
+                        <span>Auto-advance songs continuously</span>
+                        <input id="jukeboxAutoPlayToggle" type="checkbox" checked class="accent-cyan-500 w-3.5 h-3.5" />
+                    </label>
+                </div>
+                <div id="jukeboxList" class="flex-1 overflow-y-auto studio-scroll p-2.5 space-y-1.5">
+                    <div class="text-center py-8 px-3 text-[11px] text-slate-400 space-y-2">
+                        <i class="fa-solid fa-music text-2xl text-slate-600"></i>
+                        <p>Select multiple MP3/WAV songs to build a non-stop JukeBox video!</p>
+                        <p class="text-[10px] text-slate-500">Pair with <strong>Shuffle Presets</strong> for dynamic visuals per track.</p>
+                    </div>
+                </div>
             </div>
 
             <!-- Layer Stack View -->
             <div id="layersView" class="hidden flex-1 min-h-0 flex flex-col">
                 <div class="px-3 py-2 text-[10px] uppercase tracking-wider font-semibold text-slate-500 border-b border-slate-800/70 flex items-center justify-between">
                     <span>Visualizer Layer Tree</span>
-                    <span>Click to edit</span>
+                    <span>Tap to edit</span>
                 </div>
                 <div id="layerTree" class="flex-1 overflow-y-auto studio-scroll p-2.5 space-y-1.5"></div>
                 <div class="p-2.5 border-t border-slate-800/80 bg-studio-950/50 space-y-1.5">
                     <div class="flex items-center justify-between text-[10px] text-slate-400">
                         <span>FFT Size</span>
                         <select id="fftSizeSelect" class="bg-studio-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] font-mono text-slate-200 focus:outline-none">
-                            <option value="512">512</option>
+                            <option value="512">512 (Fast)</option>
                             <option value="1024" selected>1024</option>
-                            <option value="2048">2048</option>
+                            <option value="2048">2048 (Detail)</option>
                         </select>
                     </div>
                     <div class="space-y-0.5">
@@ -208,84 +278,105 @@
         <main class="flex-1 min-w-0 min-h-0 flex flex-col bg-studio-950 relative">
 
             <!-- Canvas Info Bar -->
-            <div class="shrink-0 h-9 px-3 sm:px-4 border-b border-slate-800/70 flex items-center justify-between text-[11px] text-slate-400 bg-studio-900/40">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 shrink-0">
+            <div class="shrink-0 h-8 sm:h-9 px-2.5 sm:px-4 border-b border-slate-800/70 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 bg-studio-900/40 gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="sourceBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 shrink-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
-                        <span id="sourceBadgeText">Demo Beat Ready</span>
+                        <span id="sourceBadgeText">Demo Ready</span>
                     </span>
-                    <span id="activePresetLabel" class="truncate text-slate-300 font-medium">Neon Cyber Ring</span>
+                    <span id="activePresetLabel" class="truncate text-slate-300 font-medium">Neon Winged Halo</span>
                 </div>
-                <div class="flex items-center gap-3 font-mono text-[10px] shrink-0">
-                    <span id="canvasDimLabel">1280&times;720</span>
+                <div class="flex items-center gap-2 sm:gap-3 font-mono text-[10px] shrink-0">
+                    <span id="canvasDimLabel" class="hidden sm:inline">1280&times;720</span>
                     <span id="fpsReadout" class="text-emerald-400">0 FPS</span>
-                    <span class="hidden sm:inline text-slate-500">|</span>
                     <span id="bassPeakReadout" class="hidden sm:inline text-cyan-400">B: 0%</span>
                     <span id="treblePeakReadout" class="hidden sm:inline text-fuchsia-400">T: 0%</span>
                 </div>
             </div>
 
-            <!-- Responsive Live Canvas Stage -->
-            <div id="canvasStage" class="flex-1 min-h-0 p-3 sm:p-5 flex items-center justify-center overflow-hidden stage-bg relative">
+            <!-- Live Canvas Stage -->
+            <div id="canvasStage" class="flex-1 min-h-0 p-2 sm:p-4 flex items-center justify-center overflow-hidden stage-bg relative">
                 <div id="canvasFrame" class="aspect-16x9 relative rounded-xl overflow-hidden shadow-2xl shadow-black/70 ring-1 ring-slate-700/70 bg-black flex items-center justify-center">
                     <canvas id="visualizerCanvas" width="1280" height="720" class="w-full h-full block"></canvas>
 
-                    <!-- Idle overlay prompt (shown before first play) -->
+                    <!-- Play Overlay -->
                     <div id="canvasStartHint" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <button id="centerPlayOverlayBtn" type="button" class="pointer-events-auto group flex items-center gap-3 px-5 py-3 rounded-full bg-black/65 hover:bg-black/80 border border-white/20 backdrop-blur-md text-white shadow-2xl transition">
-                            <span class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-500 flex items-center justify-center group-hover:scale-105 transition">
+                        <button id="centerPlayOverlayBtn" type="button" class="pointer-events-auto group flex items-center gap-2.5 px-4 py-2.5 sm:px-5 sm:py-3 rounded-full bg-black/70 hover:bg-black/85 border border-white/25 backdrop-blur-md text-white shadow-2xl transition">
+                            <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-500 flex items-center justify-center group-hover:scale-105 transition">
                                 <i class="fa-solid fa-play text-xs ml-0.5"></i>
                             </span>
                             <div class="text-left">
                                 <div class="text-xs font-bold leading-tight">Play Demo Beat</div>
-                                <div class="text-[10px] text-slate-300">or upload MP3 / WAV above</div>
+                                <div class="text-[10px] text-slate-300">or upload songs for JukeBox</div>
                             </div>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Bottom Transport Bar -->
-            <div class="shrink-0 border-t border-slate-800/90 bg-studio-900/95 px-3 sm:px-5 py-2.5 space-y-1.5">
+            <!-- Mobile Quick Action Strip (big thumb-friendly buttons!) -->
+            <div class="lg:hidden shrink-0 px-2 py-1.5 border-t border-slate-800/70 bg-studio-900/90 flex items-center justify-around gap-1 text-[10px] font-semibold">
+                <button type="button" data-mob-tab="presets" class="mob-strip-btn"><i class="fa-solid fa-wand-magic-sparkles text-cyan-400"></i><span>Presets</span></button>
+                <button type="button" data-mob-tab="jukebox" class="mob-strip-btn"><i class="fa-solid fa-list-ol text-fuchsia-400"></i><span>JukeBox</span></button>
+                <button type="button" data-mob-tab="layers" class="mob-strip-btn"><i class="fa-solid fa-layer-group text-amber-300"></i><span>Layers</span></button>
+                <button type="button" data-mob-tab="inspector" class="mob-strip-btn"><i class="fa-solid fa-sliders text-emerald-400"></i><span>Edit</span></button>
+            </div>
+
+            <!-- Bottom Transport Bar (always visible above mobile nav bars!) -->
+            <div class="transport-bar shrink-0 border-t border-slate-800/90 bg-studio-900 px-2.5 sm:px-5 py-2 space-y-1.5">
+                <!-- Track Info line (visible on mobile too!) -->
+                <div class="flex items-center justify-between gap-2 text-[10px]">
+                    <span id="nowPlayingTitle" class="font-semibold text-slate-200 truncate">Midnight Pulse (Demo Synth)</span>
+                    <span id="nowPlayingSub" class="text-slate-400 shrink-0 hidden sm:inline">Nitish Khobragade &bull; NMusicBay</span>
+                </div>
+
                 <!-- Seek Bar -->
-                <div class="flex items-center gap-2.5">
-                    <span id="currentTimeLabel" class="font-mono text-[10px] text-slate-400 w-9 text-right">0:00</span>
+                <div class="flex items-center gap-2">
+                    <span id="currentTimeLabel" class="font-mono text-[10px] text-cyan-300 w-9 text-right">0:00</span>
                     <input id="seekBar" type="range" min="0" max="100" step="0.1" value="0" class="studio-range flex-1" aria-label="Seek audio position" />
                     <span id="durationLabel" class="font-mono text-[10px] text-slate-400 w-9">0:00</span>
                 </div>
 
-                <!-- Buttons Row -->
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <button id="playPauseBtn" type="button" title="Play / Pause (Space)"
-                            class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 text-white flex items-center justify-center shadow-lg shadow-cyan-500/20 active:scale-95 transition shrink-0">
-                            <i id="playPauseIcon" class="fa-solid fa-play text-xs ml-0.5"></i>
-                        </button>
-                        <button id="restartBtn" type="button" title="Restart track"
+                <!-- Playback Buttons (Prev, -10s, Play/Pause, +10s, Next, Loop, Mute, Snapshot, Fullscreen) -->
+                <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1 sm:gap-1.5">
+                        <button id="prevTrackBtn" type="button" title="Previous song / Restart"
                             class="w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 transition flex items-center justify-center shrink-0">
                             <i class="fa-solid fa-backward-step text-xs"></i>
+                        </button>
+                        <button id="skipBackBtn" type="button" title="Skip back 10 seconds"
+                            class="h-8 px-2 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-200 hover:text-cyan-400 transition flex items-center gap-0.5 text-[10px] font-bold shrink-0">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i><span>10</span>
+                        </button>
+                        <button id="playPauseBtn" type="button" title="Play / Pause (Space)"
+                            class="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-600 hover:from-cyan-400 hover:to-fuchsia-500 text-white flex items-center justify-center shadow-lg shadow-cyan-500/25 active:scale-95 transition shrink-0">
+                            <i id="playPauseIcon" class="fa-solid fa-play text-xs ml-0.5"></i>
+                        </button>
+                        <button id="skipFwdBtn" type="button" title="Skip forward 10 seconds"
+                            class="h-8 px-2 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-200 hover:text-cyan-400 transition flex items-center gap-0.5 text-[10px] font-bold shrink-0">
+                            <span>10</span><i class="fa-solid fa-rotate-right text-[10px]"></i>
+                        </button>
+                        <button id="nextTrackBtn" type="button" title="Next song (JukeBox)"
+                            class="w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 transition flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-forward-step text-xs"></i>
                         </button>
                         <button id="loopBtn" type="button" title="Toggle loop"
                             class="w-8 h-8 rounded-lg border border-cyan-500/50 bg-cyan-500/15 text-cyan-300 transition flex items-center justify-center shrink-0">
                             <i class="fa-solid fa-repeat text-xs"></i>
                         </button>
-                        <div class="hidden sm:flex flex-col min-w-0 ml-1">
-                            <span id="nowPlayingTitle" class="text-xs font-semibold text-slate-100 truncate">Midnight Pulse (Demo Synth)</span>
-                            <span id="nowPlayingSub" class="text-[10px] text-slate-400 truncate">124 BPM Trap Beat &bull; Built-in Generator</span>
-                        </div>
                     </div>
 
-                    <div class="flex items-center gap-2.5 shrink-0">
-                        <button id="muteBtn" type="button" title="Mute / Unmute" class="text-slate-400 hover:text-cyan-400 transition">
+                    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                        <button id="muteBtn" type="button" title="Mute / Unmute" class="w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 flex items-center justify-center text-slate-300 hover:text-cyan-400 transition">
                             <i id="volumeIcon" class="fa-solid fa-volume-high text-xs"></i>
                         </button>
-                        <input id="volumeSlider" type="range" min="0" max="1" step="0.02" value="0.85" class="studio-range w-20 sm:w-24" aria-label="Volume" />
-                        <button id="snapshotBtn" type="button" title="Save current frame as PNG"
+                        <input id="volumeSlider" type="range" min="0" max="1" step="0.02" value="0.85" class="hidden md:block studio-range w-20" aria-label="Volume" />
+                        <button id="snapshotBtn" type="button" title="Save frame PNG"
                             class="w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 transition flex items-center justify-center">
                             <i class="fa-solid fa-camera text-xs"></i>
                         </button>
                         <button id="fullscreenBtn" type="button" title="Fullscreen preview"
-                            class="w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 transition flex items-center justify-center">
+                            class="hidden sm:flex w-8 h-8 rounded-lg border border-slate-700/80 bg-studio-800 text-slate-300 hover:text-cyan-400 transition items-center justify-center">
                             <i class="fa-solid fa-expand text-xs"></i>
                         </button>
                     </div>
@@ -293,48 +384,168 @@
             </div>
         </main>
 
-        <!-- ========== RIGHT PANEL: Dynamic Layer Inspector ========== -->
+        <!-- ========== RIGHT PANEL: Avee-Style Layer Inspector ========== -->
         <aside id="rightPanel"
-            class="fixed inset-y-0 right-0 top-14 w-[300px] z-40 transform translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[295px] xl:w-[320px] bg-studio-900 border-l border-slate-800 flex flex-col min-h-0 shrink-0">
+            class="fixed inset-y-0 right-0 top-14 w-[325px] max-w-[94vw] z-40 transform translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 lg:w-[330px] xl:w-[355px] bg-studio-900 border-l border-slate-800 flex flex-col min-h-0 shrink-0">
 
-            <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0 bg-studio-900/90">
+            <div class="px-3 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0 bg-studio-900/95">
                 <div class="flex items-center gap-2 min-w-0">
+                    <button id="closeRightPanelBtn" type="button" class="lg:hidden w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Close inspector">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
                     <i id="inspectorIcon" class="fa-solid fa-circle-nodes text-cyan-400 text-xs"></i>
                     <h2 id="inspectorTitle" class="text-xs font-bold uppercase tracking-wider text-slate-200 truncate">Bass Spectrum</h2>
                 </div>
-                <label class="inline-flex items-center gap-1.5 cursor-pointer text-[10px] text-slate-400">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-[10px] text-slate-400 shrink-0">
                     <span>Visible</span>
                     <input id="inspectorVisibleToggle" type="checkbox" checked class="accent-cyan-500 w-3.5 h-3.5 cursor-pointer" />
                 </label>
             </div>
 
-            <!-- Dynamic Inspector Controls -->
-            <div id="inspectorBody" class="flex-1 overflow-y-auto studio-scroll p-3.5 space-y-4"></div>
+            <div class="flex-1 min-h-0 flex overflow-hidden">
+                <div id="inspectorLayerRail" class="w-10 shrink-0 bg-studio-950/90 border-r border-slate-800/80 py-2 flex flex-col items-center gap-1.5 overflow-y-auto studio-scroll"></div>
+                <div id="inspectorBody" class="flex-1 min-w-0 overflow-y-auto studio-scroll p-3 space-y-2.5"></div>
+            </div>
 
-            <!-- Quick Reset Preset Footer -->
             <div class="p-2.5 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-studio-950/60">
                 <button id="resetPresetBtn" type="button" class="flex-1 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-studio-800 text-slate-300 hover:border-cyan-500 hover:text-cyan-300 transition">
-                    <i class="fa-solid fa-rotate-left mr-1 text-[10px]"></i>Reset Preset
+                    <i class="fa-solid fa-rotate-left mr-1 text-[10px]"></i>Reset
                 </button>
                 <button id="randomizeBtn" type="button" class="flex-1 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-studio-800 text-slate-300 hover:border-fuchsia-500 hover:text-fuchsia-300 transition">
-                    <i class="fa-solid fa-shuffle mr-1 text-[10px]"></i>Randomize
+                    <i class="fa-solid fa-shuffle mr-1 text-[10px]"></i>Random Preset
                 </button>
             </div>
         </aside>
     </div>
 
+    <!-- ==================== AVEE-STYLE EXPORT VIDEO + METADATA MODAL ==================== -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-studio-900 shadow-2xl overflow-hidden my-auto max-h-[92dvh] flex flex-col">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-studio-850 shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-film text-cyan-400 text-sm"></i>
+                    <h3 class="text-sm font-bold text-white">Export Video &amp; Copyright Metadata</h3>
+                </div>
+                <button id="closeExportModalBtn" type="button" class="w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 text-xs overflow-y-auto studio-scroll">
+                <div class="space-y-1">
+                    <label for="expFileName" class="text-slate-400 font-semibold text-[11px]">File Name</label>
+                    <input id="expFileName" type="text" class="insp-input" placeholder="nmusicbay-visualizer" />
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="space-y-1">
+                        <label for="expPresetSize" class="text-slate-400 font-semibold text-[11px]">Resolution</label>
+                        <select id="expPresetSize" class="insp-select">
+                            <option value="16:9-720">1280&times;720 (YouTube HD)</option>
+                            <option value="16:9-1080">1920&times;1080 (YouTube FHD)</option>
+                            <option value="9:16-720">720&times;1280 (Reels HD)</option>
+                            <option value="9:16-1080">1080&times;1920 (Reels FHD)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="expFps" class="text-slate-400 font-semibold text-[11px]">Framerate (FPS)</label>
+                        <select id="expFps" class="insp-select">
+                            <option value="24">24 FPS</option>
+                            <option value="30" selected>30 FPS</option>
+                            <option value="60">60 FPS</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="space-y-1">
+                        <label for="expBitrate" class="text-slate-400 font-semibold text-[11px]">Video Bitrate</label>
+                        <select id="expBitrate" class="insp-select">
+                            <option value="4">4 Mbps (Compact)</option>
+                            <option value="8" selected>8 Mbps (Balanced)</option>
+                            <option value="12">12 Mbps (High)</option>
+                            <option value="18">18 Mbps (Ultra)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="expCodec" class="text-slate-400 font-semibold text-[11px]">Video Codec</label>
+                        <select id="expCodec" class="insp-select">
+                            <option value="auto">Auto (Best WebM)</option>
+                            <option value="vp9">VP9 + Opus</option>
+                            <option value="vp8">VP8 + Opus</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Copyright & Video Metadata Section (Prefilled with Nitish Khobragade / NMusicBay) -->
+                <div class="rounded-xl border border-slate-700/80 bg-studio-950/80 p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-copyright text-[10px]"></i>
+                            Metadata &amp; Copyright Tags
+                        </span>
+                        <button id="copyMetadataBtn" type="button" class="text-[10px] font-semibold text-amber-300 hover:underline">Copy Credits</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="space-y-0.5">
+                            <label for="metaAuthor" class="text-[10px] text-slate-400">Author Name</label>
+                            <input id="metaAuthor" type="text" value="Nitish Khobragade" class="insp-input text-[11px]" />
+                        </div>
+                        <div class="space-y-0.5">
+                            <label for="metaCompany" class="text-[10px] text-slate-400">Company</label>
+                            <input id="metaCompany" type="text" value="NMusicBay" class="insp-input text-[11px]" />
+                        </div>
+                        <div class="space-y-0.5">
+                            <label for="metaAlbumArtist" class="text-[10px] text-slate-400">Album Artist</label>
+                            <input id="metaAlbumArtist" type="text" value="Nitish Khobragade" class="insp-input text-[11px]" />
+                        </div>
+                        <div class="space-y-0.5">
+                            <label for="metaCopyright" class="text-[10px] text-slate-400">Copyright</label>
+                            <input id="metaCopyright" type="text" value="NMusicBay" class="insp-input text-[11px]" />
+                        </div>
+                        <div class="space-y-0.5">
+                            <label for="metaYear" class="text-[10px] text-slate-400">Year</label>
+                            <input id="metaYear" type="text" value="2026" class="insp-input text-[11px]" />
+                        </div>
+                        <div class="space-y-0.5">
+                            <label for="metaGenre" class="text-[10px] text-slate-400">Genre</label>
+                            <input id="metaGenre" type="text" value="DJ Remix / Electronic" class="insp-input text-[11px]" />
+                        </div>
+                    </div>
+                    <div class="space-y-0.5">
+                        <label for="metaComment" class="text-[10px] text-slate-400">Description / Credits Note</label>
+                        <input id="metaComment" type="text" value="Produced by Nitish Khobragade • © NMusicBay" class="insp-input text-[11px]" />
+                    </div>
+                    <label class="flex items-center justify-between text-[11px] cursor-pointer pt-0.5">
+                        <span class="text-slate-300">Save metadata `.txt` sidecar file on export</span>
+                        <input id="expSaveMetaSidecar" type="checkbox" checked class="accent-cyan-500 w-3.5 h-3.5" />
+                    </label>
+                    <p class="text-[10px] text-slate-500 leading-snug">Browser <code>MediaRecorder</code> does not write custom ID3/EXIF tags inside `.webm` binary headers — the sidecar file &amp; canvas watermark preserve your full copyright credits.</p>
+                </div>
+
+                <label class="flex items-center justify-between cursor-pointer">
+                    <span class="text-slate-300 font-medium">Include Audio Track</span>
+                    <input id="expIncludeAudio" type="checkbox" checked class="accent-cyan-500 w-4 h-4 cursor-pointer" />
+                </label>
+
+                <div class="pt-1 flex items-center gap-2">
+                    <button id="cancelExportBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-700 bg-studio-800 text-slate-300 font-semibold hover:bg-slate-700 transition">Cancel</button>
+                    <button id="confirmExportBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-600 text-white font-bold shadow-lg shadow-cyan-500/20 hover:opacity-95 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-circle-dot text-[10px]"></i>
+                        Start Export
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-16 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toast" class="fixed bottom-24 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
         <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-studio-800 border border-slate-600/80 text-white text-xs font-semibold shadow-2xl">
             <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
             <span id="toastText">Saved!</span>
         </div>
     </div>
 
-    <!-- Hidden Audio Element for uploaded tracks -->
     <audio id="audioElement" crossorigin="anonymous"></audio>
 
-    <!-- Scripts -->
     <script src="./presets.js" defer></script>
     <script src="./script.js" defer></script>
 </body>
