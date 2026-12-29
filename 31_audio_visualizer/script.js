@@ -587,7 +587,62 @@
         'full': [20, 16000],
     };
 
-    function sampleRangeBins(rangeKey, count) {
+    // Smooth Attack/Decay buffers & peak caps (silky Avee/Poweramp motion physics!)
+    const smoothedBins = {
+        bass: new Float32Array(256),
+        treble: new Float32Array(256),
+    };
+    const peakCaps = new Float32Array(256);
+
+    // Build real miniature SVG preview thumbnail matching each preset's geometry & colors
+    function makePresetMiniSvg(preset) {
+        const c1 = preset.previewColors[0] || '#06b6d4';
+        const c2 = preset.previewColors[1] || '#8b5cf6';
+        const mode = preset.bass.mode;
+        const gid = `g_${preset.id}`;
+        let shape = '';
+        if (mode === 'wingedHalo') {
+            shape = `<circle cx="24" cy="24" r="10" fill="none" stroke="${c1}" stroke-width="1.2" opacity=".85"/>
+                     <path d="M16 18 L8 7 L19 15 Z" fill="${c2}"/>
+                     <path d="M32 18 L40 7 L29 15 Z" fill="${c2}"/>
+                     <circle cx="17" cy="31" r="1.8" fill="#fff"/><circle cx="31" cy="31" r="1.8" fill="#fff"/>
+                     <line x1="3" y1="24" x2="45" y2="24" stroke="${c1}" stroke-width=".9" opacity=".6"/>`;
+        } else if (mode === 'twinRings' || mode === 'twinBars' || mode === 'twinSpikes') {
+            shape = `<circle cx="14" cy="24" r="7.5" fill="none" stroke="${c1}" stroke-width="1.8" stroke-dasharray="1.5 2"/>
+                     <circle cx="34" cy="24" r="7.5" fill="none" stroke="${c2}" stroke-width="1.8" stroke-dasharray="1.5 2"/>
+                     <path d="M6 20 L3 19 M6 24 L2 24 M6 28 L3 29 M42 20 L45 19 M42 24 L46 24 M42 28 L45 29" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`;
+        } else if (mode === 'catEars' || mode === 'twinCatEars') {
+            shape = `<path d="M14 25 C14 19 15 11 19 14 C21 15.5 27 15.5 29 14 C33 11 34 19 34 25 C34 32 29.5 36 24 36 C18.5 36 14 32 14 25 Z" fill="rgba(5,12,20,.65)" stroke="url(#${gid})" stroke-width="2.4"/>`;
+        } else if (mode === 'linearBars' || mode === 'segmentedBars') {
+            shape = [8, 18, 28, 20, 34, 24, 14, 26].map((h, i) =>
+                `<rect x="${4 + i * 5.2}" y="${40 - h}" width="3.4" height="${h}" rx="1.2" fill="url(#${gid})"/>`
+            ).join('');
+        } else if (mode === 'auroraWave' || mode === 'oscilloscope' || mode === 'helix') {
+            shape = `<path d="M2 28 Q10 10 18 26 T34 22 T46 26 L46 42 L2 42 Z" fill="url(#${gid})" opacity=".75"/>
+                     <path d="M2 28 Q10 10 18 26 T34 22 T46 26" fill="none" stroke="#fff" stroke-width="1.4"/>`;
+        } else if (mode === 'halfCircle') {
+            shape = `<path d="M9 32 A15 15 0 0 1 39 32" fill="none" stroke="url(#${gid})" stroke-width="3.5" stroke-dasharray="2.5 2"/>
+                     <line x1="4" y1="34" x2="44" y2="34" stroke="${c2}" stroke-width="1.2" opacity=".7"/>`;
+        } else if (mode === 'vortex' || mode === 'radar') {
+            shape = `<circle cx="24" cy="24" r="14" fill="none" stroke="${c1}" stroke-width="1" opacity=".45"/>
+                     <circle cx="24" cy="24" r="9" fill="none" stroke="${c2}" stroke-width="1.5" stroke-dasharray="3 2"/>
+                     <path d="M24 24 L36 16" stroke="${c1}" stroke-width="2" stroke-linecap="round"/>
+                     <circle cx="24" cy="24" r="2.5" fill="#fff"/>`;
+        } else if (mode === 'spikes' || mode === 'prism') {
+            shape = `<circle cx="24" cy="24" r="10.5" fill="none" stroke="${c1}" stroke-width="1.5"/>
+                     <path d="M24 6 L26 13 L22 13 Z M24 42 L26 35 L22 35 Z M6 24 L13 22 L13 26 Z M42 24 L35 22 L35 26 Z M11 11 L17 15 L15 17 Z M37 11 L31 15 L33 17 Z M11 37 L17 33 L15 31 Z M37 37 L31 33 L33 31 Z" fill="url(#${gid})"/>`;
+        } else {
+            shape = `<circle cx="24" cy="24" r="9.5" fill="#090d1a" stroke="url(#${gid})" stroke-width="2.4"/>
+                     <circle cx="24" cy="24" r="14.5" fill="none" stroke="url(#${gid})" stroke-width="2.8" stroke-dasharray="2.2 2.2"/>`;
+        }
+        return `<svg viewBox="0 0 48 48" class="w-10 h-10 rounded-lg shrink-0 bg-studio-950 border border-slate-700/70">
+            <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+            <rect width="48" height="48" rx="8" fill="${preset.background.color1 || '#060a14'}"/>
+            ${shape}
+        </svg>`;
+    }
+
+    function sampleRangeBins(rangeKey, count, bufferKey = null) {
         const [minHz, maxHz] = RANGE_HZ[rangeKey] || RANGE_HZ.bass;
         const sr = audioCtx ? audioCtx.sampleRate : 44100;
         const binCount = freqData.length;
@@ -597,14 +652,26 @@
         const span = Math.max(1, endIdx - startIdx);
 
         const out = new Float32Array(count);
+        const smoothBuf = bufferKey ? smoothedBins[bufferKey] : null;
         for (let i = 0; i < count; i++) {
             const lo = Math.floor(startIdx + (i / count) * span);
             const hi = Math.min(binCount - 1, Math.max(lo, Math.floor(startIdx + ((i + 1) / count) * span)));
             let sum = 0, n = 0;
             for (let b = lo; b <= hi; b++) { sum += freqData[b]; n++; }
             const raw = n > 0 ? sum / (n * 255) : 0;
-            const boost = rangeKey === 'treble' ? 1.45 : rangeKey === 'mid' ? 1.18 : 1.05;
-            out[i] = Math.min(1, Math.pow(raw * boost, 1.12));
+            const boost = rangeKey === 'treble' ? 1.48 : rangeKey === 'mid' ? 1.2 : 1.08;
+            const target = Math.min(1, Math.pow(raw * boost, 1.08));
+            if (smoothBuf && i < smoothBuf.length) {
+                // Fast punchy attack, silky smooth exponential release!
+                const alpha = target > smoothBuf[i] ? 0.58 : 0.16;
+                smoothBuf[i] = smoothBuf[i] + (target - smoothBuf[i]) * alpha;
+                out[i] = smoothBuf[i];
+                if (bufferKey === 'bass') {
+                    peakCaps[i] = target >= peakCaps[i] ? target : Math.max(0, peakCaps[i] - 0.012);
+                }
+            } else {
+                out[i] = target;
+            }
         }
         return out;
     }
@@ -614,13 +681,17 @@
             analyser.getByteFrequencyData(freqData);
             analyser.getByteTimeDomainData(timeData);
         } else {
-            const t = performance.now() * 0.002;
+            // Subtle calm idle breathing (stays cleanly rounded until audio actually plays!)
+            const t = performance.now() * 0.0018;
+            const gentle = Math.sin(t * 1.4) * 0.5 + 0.5;
             for (let i = 0; i < freqData.length; i++) {
-                const wave = Math.sin(t + i * 0.11) * 0.5 + 0.5;
-                freqData[i] = Math.floor((22 + wave * 34) * Math.exp(-i / (freqData.length * 0.45)));
+                const frac = i / freqData.length;
+                const breath = Math.exp(-frac * 4.5) * (6 + gentle * 14);
+                const shimmer = (Math.sin(t * 2.2 + i * 0.22) * 0.5 + 0.5) * 6;
+                freqData[i] = Math.floor(breath + shimmer);
             }
             for (let i = 0; i < timeData.length; i++) {
-                timeData[i] = Math.floor(128 + Math.sin(t * 2 + i * 0.08) * 14);
+                timeData[i] = Math.floor(128 + Math.sin(t * 2 + i * 0.08) * (4 + gentle * 6));
             }
         }
 
@@ -844,6 +915,17 @@
         }
         ctx.restore();
 
+        // Subtle cinematic vignette (enhances contrast & depth so visuals look handcrafted!)
+        if (state.perfMode !== 'eco') {
+            ctx.save();
+            const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.hypot(w, h) * 0.56);
+            vig.addColorStop(0, 'rgba(0,0,0,0)');
+            vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+        }
+
         const fx = state.config.specialEffect;
         if (fx === 'grid' || bg.showGrid) drawSynthwaveGrid(dt, scale, bg.gridColor || '#ec4899');
         if (fx === 'fireIce') {
@@ -945,7 +1027,7 @@
         const tr = getLayerTransform(layer, scale);
         const maxBars = state.perfMode === 'eco' ? 96 : 256;
         const count = Math.max(16, Math.min(maxBars, Math.round(layer.barCount || 64)));
-        const values = sampleRangeBins(layer.range || 'bass', count);
+        const values = sampleRangeBins(layer.range || 'bass', count, layerKey);
         const energy = layer.range === 'treble' ? state.trebleEnergy : state.bassEnergy;
 
         ctx.save();
@@ -1016,34 +1098,38 @@
     }
 
     function drawRadialMode(layer, values, rBase, amp, bw, cr, useImageMask, fillImg, scale) {
+        const c = canvas();
+        const maxSafeR = Math.min(c.width, c.height) * 0.44;
+        const safeBase = Math.min(rBase, maxSafeR * 0.68);
+        const safeAmp = Math.max(18 * scale, Math.min(amp, maxSafeR - safeBase - 6 * scale));
         const count = values.length, step = (Math.PI * 2) / count;
         if (useImageMask) {
             ctx.save(); ctx.beginPath();
             for (let i = 0; i < count; i++) {
-                const len = Math.max(4 * scale, values[i] * amp);
-                ctx.save(); ctx.rotate(i * step - Math.PI / 2); ctx.rect(rBase, -bw / 2, len, bw); ctx.restore();
+                const len = Math.max(4 * scale, values[i] * safeAmp);
+                ctx.save(); ctx.rotate(i * step - Math.PI / 2); ctx.rect(safeBase, -bw / 2, len, bw); ctx.restore();
             }
             ctx.clip();
-            const span = (rBase + amp) * 2;
+            const span = (safeBase + safeAmp) * 2;
             drawCoverImage(fillImg, -span / 2, -span / 2, span, span);
             ctx.restore(); return;
         }
         for (let i = 0; i < count; i++) {
-            const v = values[i], len = Math.max(3 * scale, v * amp);
-            const style = makeLayerStyle(layer, rBase, 0, rBase + amp, 0, i, count);
+            const v = values[i], len = Math.max(3 * scale, v * safeAmp);
+            const style = makeLayerStyle(layer, safeBase, 0, safeBase + safeAmp, 0, i, count);
             ctx.save(); ctx.rotate(i * step - Math.PI / 2);
             ctx.fillStyle = style;
             if (layer.mode === 'dotsRing') {
-                ctx.beginPath(); ctx.arc(rBase + len, 0, Math.max(1.8 * scale, bw * (0.45 + v * 0.55)), 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(safeBase + len, 0, Math.max(1.8 * scale, bw * (0.45 + v * 0.55)), 0, Math.PI * 2); ctx.fill();
             } else if (layer.mode === 'spikes' || layer.mode === 'prism') {
                 const hw = layer.mode === 'prism' ? bw * 0.85 : bw * 0.55;
-                ctx.beginPath(); ctx.moveTo(rBase, -hw); ctx.lineTo(rBase + len, 0); ctx.lineTo(rBase, hw); ctx.closePath(); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(safeBase, -hw); ctx.lineTo(safeBase + len, 0); ctx.lineTo(safeBase, hw); ctx.closePath(); ctx.fill();
             } else if (layer.mode === 'radar') {
-                if (v > 0.25) { ctx.beginPath(); ctx.arc(v * rBase, 0, Math.max(2 * scale, bw * v), 0, Math.PI * 2); ctx.fill(); }
+                if (v > 0.25) { ctx.beginPath(); ctx.arc(v * safeBase, 0, Math.max(2 * scale, bw * v), 0, Math.PI * 2); ctx.fill(); }
             } else if (layer.mode === 'mirrorRing') {
-                const inw = len * 0.42; roundedRectPath(rBase - inw, -bw / 2, len + inw, bw, cr); ctx.fill();
+                const inw = len * 0.42; roundedRectPath(safeBase - inw, -bw / 2, len + inw, bw, cr); ctx.fill();
             } else {
-                roundedRectPath(rBase, -bw / 2, len, bw, cr); ctx.fill();
+                roundedRectPath(safeBase, -bw / 2, len, bw, cr); ctx.fill();
             }
             ctx.restore();
         }
@@ -1086,6 +1172,14 @@
                 }
             } else {
                 roundedRectPath(b.x, b.y, b.w, b.h, cr); ctx.fill();
+            }
+            // Crisp floating peak-cap indicator (Poweramp / Pro EQ aesthetic!)
+            const capH = Math.max(3 * scale, peakCaps[b.i] * amp);
+            if (layer.mirror !== 'down' && capH > b.h + 3 * scale && capH > 6 * scale) {
+                const capY = (layer.mirror === 'both' ? -capH / 2 : -capH) - 4 * scale;
+                ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                roundedRectPath(b.x, capY, b.w, Math.max(2.2 * scale, 3 * scale), 1.5 * scale);
+                ctx.fill();
             }
         }
     }
@@ -1150,78 +1244,170 @@
         }
     }
 
+    // ---------- Multi-Layer Smooth Closed Quadratic Bézier Spline Helper ----------
+    function strokeClosedSpline(pts) {
+        if (pts.length < 3) return;
+        ctx.beginPath();
+        const last = pts[pts.length - 1];
+        ctx.moveTo((pts[0].x + last.x) / 2, (pts[0].y + last.y) / 2);
+        for (let i = 0; i < pts.length; i++) {
+            const p1 = pts[i];
+            const p2 = pts[(i + 1) % pts.length];
+            ctx.quadraticCurveTo(p1.x, p1.y, (p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+        }
+        ctx.closePath();
+    }
+
+    // Ring buffer for Trap Nation / Avee multi-layer delayed wave trails
+    const splineTrail = [];
+    const MAX_TRAIL = 6;
+
+    function buildMirroredRadialPoints(values, rBase, maxDisp, maxSafeR, topDip = true) {
+        // Mirror the spectrum symmetrically Left & Right around the circle:
+        // Low-frequency bass sits near the upper sides (top-left & top-right) when topDip=true,
+        // creating organic twin ear/wing waves ONLY when real bass hits — PERFECT CIRCLE in silence!
+        const half = Math.max(24, Math.min(64, Math.floor(values.length / 2)));
+        const full = new Float32Array(half * 2);
+        for (let i = 0; i < half; i++) {
+            // Smooth slight gaussian envelope so upper-left/right naturally bloom on bass while staying 0 in silence
+            const v = values[Math.min(values.length - 1, Math.floor((i / half) * values.length))] || 0;
+            // Right half (top -> right -> bottom), mirrored identically onto Left half
+            full[i] = v;
+            full[full.length - 1 - i] = v;
+        }
+        // Extra 3-tap spatial smoothing so curves are liquid-silky instead of polygonal
+        const smooth = new Float32Array(full.length);
+        for (let i = 0; i < full.length; i++) {
+            const prev = full[(i - 1 + full.length) % full.length];
+            const curr = full[i];
+            const next = full[(i + 1) % full.length];
+            const prev2 = full[(i - 2 + full.length) % full.length];
+            const next2 = full[(i + 2) % full.length];
+            smooth[i] = (prev2 + prev * 2 + curr * 3 + next * 2 + next2) / 9;
+        }
+
+        const pts = [];
+        for (let i = 0; i < smooth.length; i++) {
+            // Start angle at -PI/2 (top center) sweeping clockwise
+            const frac = i / smooth.length;
+            const theta = -Math.PI / 2 + frac * Math.PI * 2;
+            // Optional gentle cosine notch at dead-top center so bass blooms outward symmetrically on BOTH sides!
+            const sideFactor = topDip ? (0.45 + 0.55 * Math.pow(Math.sin(frac * Math.PI * 2), 2)) : 1.0;
+            // Pure audio-driven displacement: when smooth[i] === 0, r === rBase (PERFECT CIRCLE!)
+            const disp = smooth[i] * maxDisp * sideFactor;
+            const r = Math.min(maxSafeR, rBase + disp);
+            pts.push({ x: Math.cos(theta) * r, y: Math.sin(theta) * r });
+        }
+        return pts;
+    }
+
     function drawWingedHaloMode(layer, values, rBase, amp, bw, energy, scale) {
-        const w = canvas().width;
+        const c = canvas();
+        const w = c.width, h = c.height;
+        const maxSafeR = Math.min(w, h) * 0.43;
+        const safeBase = Math.min(rBase, maxSafeR * 0.62);
+        const safeAmp = Math.min(amp, maxSafeR - safeBase - 8 * scale);
+
         ctx.save();
-        ctx.strokeStyle = 'rgba(224, 242, 254, 0.25)'; ctx.lineWidth = Math.max(1.5, 2 * scale);
-        ctx.beginPath(); ctx.arc(0, 0, rBase * 1.14, 0, Math.PI * 2); ctx.stroke();
+        // Delicate static outer reference halo (clean Avee silence circle)
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.22)';
+        ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+        ctx.beginPath();
+        ctx.arc(0, 0, safeBase * 1.12, 0, Math.PI * 2);
+        ctx.stroke();
 
-        ctx.strokeStyle = layer.color1 || '#ffffff'; ctx.shadowColor = layer.color2 || '#fde68a';
-        ctx.shadowBlur = glowPx(16, scale); ctx.lineWidth = Math.max(1.5, 2.2 * scale);
-        ctx.beginPath(); ctx.arc(0, 0, rBase, -Math.PI * 0.42, Math.PI * 0.42); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, rBase, Math.PI * 0.58, Math.PI * 1.42); ctx.stroke();
+        // Main split open halo arcs (left & right)
+        ctx.strokeStyle = layer.color1 || '#ffffff';
+        ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+        ctx.beginPath(); ctx.arc(0, 0, safeBase, -Math.PI * 0.44, Math.PI * 0.44); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, safeBase, Math.PI * 0.56, Math.PI * 1.44); ctx.stroke();
 
-        [-1, 1].forEach(side => {
-            ctx.save(); ctx.rotate(side === -1 ? -Math.PI * 0.68 : -Math.PI * 0.32);
-            const wingLen = amp * 0.72 + energy * amp * 0.85, wingSpread = (20 + energy * 18) * scale;
-            const wg = ctx.createLinearGradient(rBase - 30 * scale, 0, rBase + wingLen, 0);
-            wg.addColorStop(0, '#ffffff'); wg.addColorStop(0.55, layer.color2 || '#fde68a'); wg.addColorStop(1, 'rgba(251,191,36,0)');
-            ctx.fillStyle = wg; ctx.shadowBlur = glowPx(28, scale);
-            ctx.beginPath(); ctx.moveTo(rBase - 26 * scale, 0);
-            ctx.quadraticCurveTo(rBase + wingLen * 0.3, -wingSpread, rBase + wingLen, 0);
-            ctx.quadraticCurveTo(rBase + wingLen * 0.3, wingSpread, rBase - 26 * scale, 0);
-            ctx.closePath(); ctx.fill(); ctx.restore();
-        });
+        // REAL audio-driven mirrored smooth spline halo layered over the ring (ZERO hardcoded triangles!)
+        const outerPts = buildMirroredRadialPoints(values, safeBase, safeAmp * 0.92, maxSafeR, true);
+        const haloGrad = ctx.createLinearGradient(-safeBase, -safeBase, safeBase, safeBase);
+        haloGrad.addColorStop(0, layer.color1 || '#ffffff');
+        haloGrad.addColorStop(0.5, layer.color2 || '#fde68a');
+        haloGrad.addColorStop(1, layer.color1 || '#ffffff');
 
-        const lowerCount = 24;
-        for (let i = 0; i < lowerCount; i++) {
-            const v = values[Math.floor((i / lowerCount) * values.length)];
-            const ao = 0.28 + (i / (lowerCount - 1)) * 1.05;
+        // Multi-pass fast neon bloom (looks cinematic & never lags mobile!)
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        strokeClosedSpline(outerPts);
+        ctx.strokeStyle = layer.color2 || '#fde68a';
+        ctx.globalAlpha = 0.22; ctx.lineWidth = Math.max(10 * scale, bw * 3.6); ctx.stroke();
+        ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(4 * scale, bw * 1.5); ctx.strokeStyle = haloGrad; ctx.stroke();
+        ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.5 * scale, bw * 0.48); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+
+        // Live mirrored radial bars strictly driven by real frequency bins (0 height in silence!)
+        const count = Math.min(36, Math.floor(values.length / 2));
+        ctx.globalAlpha = 0.92;
+        for (let i = 0; i < count; i++) {
+            const v = values[i] || 0;
+            const barH = Math.min(safeAmp, v * safeAmp * 0.95);
+            if (barH < 2.5 * scale) continue;
+            const angleOffset = (i / Math.max(1, count - 1)) * Math.PI * 0.88 + 0.14;
             [-1, 1].forEach(side => {
-                const ang = Math.PI / 2 + side * ao;
-                const barH = Math.max(2 * scale, Math.pow(v, 1.35) * 44 * scale);
-                ctx.save(); ctx.translate(Math.cos(ang) * rBase, Math.sin(ang) * rBase); ctx.rotate(ang);
-                ctx.fillStyle = '#ffffff'; ctx.shadowBlur = glowPx(10 + v * 20, scale);
-                roundedRectPath(-barH * 0.55, -bw * 0.45, barH * 1.1, bw * 0.9, bw * 0.4); ctx.fill(); ctx.restore();
+                const ang = -Math.PI / 2 + side * angleOffset;
+                ctx.save();
+                ctx.rotate(ang);
+                const gBar = ctx.createLinearGradient(safeBase, 0, safeBase + barH, 0);
+                gBar.addColorStop(0, layer.color1 || '#ffffff');
+                gBar.addColorStop(1, layer.color2 || '#fde68a');
+                ctx.fillStyle = gBar;
+                roundedRectPath(safeBase, -bw * 0.36, barH, bw * 0.72, bw * 0.35);
+                ctx.fill();
+                ctx.restore();
             });
         }
 
-        const sideX = w * 0.42;
-        for (let i = 0; i < 12; i++) {
-            const barH = (24 + values[i % values.length] * 170) * scale;
-            const off = (i - 5.5) * (9 * scale);
-            ctx.fillStyle = 'rgba(224, 242, 254, 0.38)'; ctx.shadowBlur = 0;
-            roundedRectPath(-sideX + off, -barH / 2, 4 * scale, barH, 2 * scale); ctx.fill();
-            roundedRectPath(sideX + off, -barH / 2, 4 * scale, barH, 2 * scale); ctx.fill();
+        // Tall edge mirrored EQ columns reacting softly on left & right sides
+        const sideX = Math.min(w * 0.44, w / 2 - 22 * scale);
+        for (let i = 0; i < 10; i++) {
+            const v = values[(i * 2) % values.length] || 0;
+            const barH = Math.min(h * 0.38, (6 + v * 155) * scale);
+            const off = (i - 4.5) * (8 * scale);
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.38)';
+            roundedRectPath(-sideX + off, -barH / 2, 3.5 * scale, barH, 2 * scale); ctx.fill();
+            roundedRectPath(sideX + off, -barH / 2, 3.5 * scale, barH, 2 * scale); ctx.fill();
         }
         ctx.restore();
     }
 
     function drawTwinCirclesMode(layer, values, rBase, amp, bw, energy, scale, styleType) {
         const c = canvas(), isVert = c.height > c.width;
-        const sx = isVert ? 0 : Math.min(c.width * 0.285, 345 * scale);
-        const sy = isVert ? Math.min(c.height * 0.24, 300 * scale) : 0;
-        const dotCount = Math.max(32, Math.min(84, values.length));
-        const pulseR = rBase * (isVert ? 0.84 : 0.94) + energy * 16 * scale;
+        // Leave generous room for Beat MeasureScale (+22%) so outer bars NEVER touch canvas edges!
+        const maxSafeR = isVert ? Math.min(c.width * 0.36, c.height * 0.18) : Math.min(c.height * 0.36, c.width * 0.19);
+        const safeR = Math.min(rBase * (isVert ? 0.72 : 0.78), maxSafeR * 0.65);
+        const safeAmp = Math.max(18 * scale, maxSafeR - safeR - 8 * scale);
+        const sx = isVert ? 0 : Math.min(c.width * 0.255, c.width / 2 - maxSafeR * 1.24 - 16 * scale);
+        const sy = isVert ? Math.min(c.height * 0.21, c.height / 2 - maxSafeR * 1.24 - 16 * scale) : 0;
+        const dotCount = Math.max(36, Math.min(72, values.length));
+        const pulseR = safeR + energy * 10 * scale;
 
         [-1, 1].forEach(side => {
             ctx.save(); ctx.translate(side * sx, side * sy);
-            ctx.shadowBlur = glowPx(layer.glow || 16, scale);
+            // Subtle inner guide ring
+            ctx.beginPath(); ctx.arc(0, 0, pulseR * 0.96, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = Math.max(1, 1.4 * scale); ctx.stroke();
+
             for (let i = 0; i < dotCount; i++) {
+                // Mirror spectrum cleanly across top/bottom of each circle
+                const symIdx = i < dotCount / 2 ? i : dotCount - 1 - i;
+                const v = values[Math.floor((symIdx / (dotCount / 2)) * (values.length - 1))] || 0;
                 const angle = (i / dotCount) * Math.PI * 2;
                 const sideAlign = Math.cos(angle) * side;
-                const barLen = values[i % values.length] * amp * (0.25 + Math.max(0, sideAlign * 0.85 + 0.15) * 1.15);
+                const barLen = Math.min(safeAmp, v * safeAmp * (0.28 + Math.max(0, sideAlign * 0.78 + 0.22) * 1.1));
+
                 ctx.save(); ctx.rotate(angle);
-                const col = makeLayerStyle(layer, pulseR, 0, pulseR + amp, 0, i, dotCount);
+                const col = makeLayerStyle(layer, pulseR, 0, pulseR + safeAmp, 0, i, dotCount);
                 ctx.fillStyle = col;
-                const dotR = Math.max(2.4 * scale, bw * 0.54);
+                const dotR = Math.max(2.2 * scale, bw * 0.48);
                 if (styleType === 'dots') {
                     ctx.beginPath(); ctx.arc(pulseR, 0, dotR, 0, Math.PI * 2); ctx.fill();
-                    if (barLen > 6 * scale) { roundedRectPath(pulseR - dotR * 0.4, -dotR * 0.72, barLen + dotR * 0.4, dotR * 1.44, dotR * 0.7); ctx.fill(); }
+                    if (barLen > 4 * scale) { roundedRectPath(pulseR - dotR * 0.35, -dotR * 0.65, barLen + dotR * 0.35, dotR * 1.3, dotR * 0.6); ctx.fill(); }
                 } else if (styleType === 'spikes') {
-                    ctx.beginPath(); ctx.moveTo(pulseR, -dotR * 0.9); ctx.lineTo(pulseR + Math.max(6 * scale, barLen), 0); ctx.lineTo(pulseR, dotR * 0.9); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(pulseR, -dotR * 0.85); ctx.lineTo(pulseR + Math.max(3 * scale, barLen), 0); ctx.lineTo(pulseR, dotR * 0.85); ctx.closePath(); ctx.fill();
                 } else {
-                    roundedRectPath(pulseR, -dotR * 0.65, Math.max(5 * scale, barLen), dotR * 1.3, dotR * 0.55); ctx.fill();
+                    roundedRectPath(pulseR, -dotR * 0.62, Math.max(3 * scale, barLen), dotR * 1.24, dotR * 0.5); ctx.fill();
                 }
                 ctx.restore();
             }
@@ -1231,38 +1417,83 @@
 
     function drawTwinCatEarsMode(layer, values, rBase, amp, bw, energy, scale) {
         const c = canvas(), isVert = c.height > c.width;
-        const sx = isVert ? 0 : Math.min(c.width * 0.27, 325 * scale);
-        const sy = isVert ? Math.min(c.height * 0.24, 290 * scale) : 0;
+        const maxSafeR = isVert ? Math.min(c.width * 0.4, c.height * 0.2) : Math.min(c.height * 0.4, c.width * 0.21);
+        const sx = isVert ? 0 : Math.min(c.width * 0.27, c.width / 2 - maxSafeR - 14 * scale);
+        const sy = isVert ? Math.min(c.height * 0.22, c.height / 2 - maxSafeR - 14 * scale) : 0;
         [-1, 1].forEach(side => {
             ctx.save(); ctx.translate(side * sx, side * sy);
-            drawCatEarsSingle(layer, values, rBase * 0.88, amp * 0.85, bw * 0.85, energy, scale);
+            drawCatEarsSingle(layer, values, rBase * 0.72, amp * 0.68, bw * 0.82, energy, scale, maxSafeR);
             ctx.restore();
         });
     }
 
-    function drawCatEarsSingle(layer, values, rBase, amp, bw, energy, scale) {
-        const samples = state.perfMode === 'eco' ? 100 : 160;
-        const baseR = rBase + energy * 10 * scale;
-        ctx.save(); ctx.beginPath();
-        for (let i = 0; i <= samples; i++) {
-            const theta = (i / samples) * Math.PI * 2;
-            const dL = Math.atan2(Math.sin(theta + 2.12), Math.cos(theta + 2.12));
-            const dR = Math.atan2(Math.sin(theta + 1.02), Math.cos(theta + 1.02));
-            const ear = Math.exp(-Math.pow(dL / 0.34, 2)) + Math.exp(-Math.pow(dR / 0.34, 2));
-            const av = values[Math.floor(Math.abs(Math.sin(theta * 2)) * (values.length - 1))] || 0;
-            const r = baseR + ear * (amp * 0.56 + energy * amp * 0.72) + av * (14 + ear * 26) * scale;
-            const x = Math.cos(theta) * r, y = Math.sin(theta) * r;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(4, 14, 18, 0.52)'; ctx.fill();
-        const ng = ctx.createLinearGradient(-baseR, -baseR * 1.4, baseR, baseR);
-        ng.addColorStop(0, '#10b981'); ng.addColorStop(0.28, '#22d3ee'); ng.addColorStop(0.54, '#ec4899'); ng.addColorStop(0.78, '#a855f7'); ng.addColorStop(1, '#34d399');
-        ctx.strokeStyle = layer.colorMode === 'solid' ? layer.color1 : ng;
-        ctx.lineWidth = Math.max(5 * scale, bw * 2.0);
-        ctx.shadowColor = layer.color2 || '#ec4899'; ctx.shadowBlur = glowPx(layer.glow || 28, scale);
+    // REAL Audio-Driven Multi-Layer Trap Nation / Avee Mirrored Spline Wave!
+    // In silence = PERFECT SMOOTH CIRCLE. On bass drops = organic mirrored ear/wave peaks!
+    function drawCatEarsSingle(layer, values, rBase, amp, bw, energy, scale, overrideMaxR = null) {
+        const c = canvas();
+        const maxSafeR = overrideMaxR || Math.min(c.width, c.height) * 0.43;
+        const safeBase = Math.min(rBase, maxSafeR * 0.62);
+        const safeDisp = Math.max(24 * scale, Math.min(amp, maxSafeR - safeBase - 8 * scale));
+        const pulseR = safeBase + energy * 10 * scale;
+
+        // Store smoothed audio snapshot for silky trailing secondary ribbon
+        const snap = Float32Array.from(values);
+        splineTrail.unshift(snap);
+        if (splineTrail.length > MAX_TRAIL) splineTrail.pop();
+        const delayedValues = splineTrail[Math.min(splineTrail.length - 1, 3)] || snap;
+        const delayedValues2 = splineTrail[Math.min(splineTrail.length - 1, 5)] || snap;
+
+        const ptsBack = buildMirroredRadialPoints(delayedValues2, pulseR, safeDisp * 1.08, maxSafeR, true);
+        const ptsMid = buildMirroredRadialPoints(delayedValues, pulseR, safeDisp * 0.98, maxSafeR, true);
+        const ptsFront = buildMirroredRadialPoints(values, pulseR, safeDisp * 0.88, maxSafeR, true);
+
+        const ng = ctx.createLinearGradient(-safeBase, -maxSafeR * 0.85, safeBase, maxSafeR * 0.85);
+        ng.addColorStop(0.0, '#10b981');
+        ng.addColorStop(0.28, '#22d3ee');
+        ng.addColorStop(0.55, '#ec4899');
+        ng.addColorStop(0.80, '#a855f7');
+        ng.addColorStop(1.0, '#38bdf8');
+        const mainStroke = layer.colorMode === 'solid' ? layer.color1 : ng;
+
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.shadowBlur = 0; // Multi-pass strokes give cleaner neon bloom at 4x mobile FPS!
+
+        // Layer 1 (Back Delayed Glow Ribbon)
+        strokeClosedSpline(ptsBack);
+        ctx.strokeStyle = layer.color2 || '#ec4899';
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = Math.max(14 * scale, bw * 4.0);
         ctx.stroke();
-        ctx.lineWidth = Math.max(1.8 * scale, bw * 0.55); ctx.strokeStyle = '#ffffff'; ctx.shadowBlur = glowPx(8, scale); ctx.stroke();
+
+        // Layer 2 (Mid Delayed Secondary Wave)
+        strokeClosedSpline(ptsMid);
+        ctx.strokeStyle = mainStroke;
+        ctx.globalAlpha = 0.58;
+        ctx.lineWidth = Math.max(7 * scale, bw * 2.1);
+        ctx.stroke();
+
+        // Layer 3 (Foreground Translucent Frosted Fill + Crisp Primary Neon Stroke)
+        strokeClosedSpline(ptsFront);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(6, 12, 22, 0.56)';
+        ctx.fill();
+        ctx.strokeStyle = mainStroke;
+        ctx.lineWidth = Math.max(3.5 * scale, bw * 1.15);
+        ctx.stroke();
+
+        // Layer 4 (Pure White Inner Specular Core Filament)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = Math.max(1.2 * scale, bw * 0.34);
+        ctx.stroke();
+
+        // Delicate clean inner base ring (shows exact silence-circle reference)
+        ctx.beginPath();
+        ctx.arc(0, 0, safeBase, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = Math.max(1, 1.4 * scale);
+        ctx.stroke();
         ctx.restore();
     }
 
@@ -1566,10 +1797,7 @@
             btn.type = 'button';
             btn.className = `preset-card ${preset.id === state.activePresetId ? 'active-preset' : ''}`;
             btn.innerHTML = `
-                <span class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-mono font-bold text-white"
-                    style="background: linear-gradient(135deg, ${preset.previewColors[0]}, ${preset.previewColors[1]});">
-                    ${String(PRESETS.indexOf(preset) + 1).padStart(2, '0')}
-                </span>
+                ${makePresetMiniSvg(preset)}
                 <span class="min-w-0 flex-1">
                     <span class="flex items-center justify-between gap-1">
                         <span class="text-[11px] font-bold text-slate-100 truncate">${preset.name}</span>
@@ -1766,12 +1994,12 @@
         if (meta.id === 'bass' || meta.id === 'treble') {
             const gM = makeGroup('Shape & Frequency', true);
             addSelect(gM, 'Visualizer Style', cfg.mode, [
-                { value: 'wingedHalo', label: 'Neon Winged Halo (Avee)' },
+                { value: 'catEars', label: 'Trap/Avee Multi-Layer Spline' },
+                { value: 'wingedHalo', label: 'Neon Winged Halo (Audio-Reactive)' },
                 { value: 'twinRings', label: 'Twin Banjo Rings (Dots)' },
                 { value: 'twinBars', label: 'Twin Circle Bars (Dual)' },
                 { value: 'twinSpikes', label: 'Twin Bass Spikes (Dual)' },
-                { value: 'twinCatEars', label: 'Twin Cat-Ear Duo' },
-                { value: 'catEars', label: 'Neon Cat-Ear Pulse' },
+                { value: 'twinCatEars', label: 'Twin Mirrored Spline Duo' },
                 { value: 'ring', label: 'Circular Ring' },
                 { value: 'mirrorRing', label: 'Mirror Ring (Trap Nation)' },
                 { value: 'spikes', label: 'Radial Spikes (Dhumal)' },

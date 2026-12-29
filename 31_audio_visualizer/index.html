@@ -78,13 +78,13 @@
             </div>
 
             <select id="resolutionSelect" aria-label="Output resolution"
-                class="hidden sm:block h-8 px-2 rounded-lg text-[11px] font-mono bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
+                class="hidden sm:block h-8 min-w-[66px] px-2 rounded-lg text-[11px] font-mono whitespace-nowrap bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
                 <option value="720">720p</option>
                 <option value="1080">1080p</option>
             </select>
 
             <select id="fpsSelect" aria-label="Target frame rate"
-                class="hidden md:block h-8 px-2 rounded-lg text-[11px] font-mono bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
+                class="hidden md:block h-8 min-w-[74px] px-2 rounded-lg text-[11px] font-mono whitespace-nowrap bg-studio-950 border border-slate-800 text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer shrink-0">
                 <option value="24">24 FPS</option>
                 <option value="30" selected>30 FPS</option>
                 <option value="60">60 FPS</option>
@@ -92,10 +92,10 @@
 
             <!-- Performance Mode Selector (Fixes lag on slower phones!) -->
             <select id="perfModeSelect" aria-label="Performance quality" title="Performance mode (Eco skips heavy blurs for smooth mobile FPS)"
-                class="h-8 px-1.5 sm:px-2 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-studio-950 border border-slate-800 text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer shrink-0">
-                <option value="eco">Eco (Fast)</option>
+                class="h-8 px-1.5 sm:px-2 py-0 leading-8 rounded-lg text-[10px] sm:text-[11px] font-semibold bg-studio-950 border border-slate-800 text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer shrink-0">
+                <option value="eco">Eco</option>
                 <option value="balanced" selected>Balanced</option>
-                <option value="ultra">Ultra Glow</option>
+                <option value="ultra">Ultra</option>
             </select>
         </div>
 

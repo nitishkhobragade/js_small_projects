@@ -6,7 +6,7 @@ const projectData1 = [
     sourceCode2: "#",
     imageUrl: "./31_audio_visualizer/thumbnail.png",
     description: "Avee & Poweramp-style music visualizer with 67 presets, Twin Circles, JukeBox Mode, Preset/Bars Shuffle, Measure Rot/Scale/Pos, Copyright Metadata & WebM Video Export.",
-    tags: ["Audio", "JukeBox", "67 Presets", "Video Export", "NMusicBay"]
+    tags: ["Audio", "JukeBox", "67 Presets", "Video Export", "Canvas"]
   },
   {
     name: "30. QR & Barcode Generator",
@@ -278,8 +278,8 @@ const projectData1 = [
       const active = cat === activeProjectCategory;
       btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
         active
-          ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-lg shadow-cyan-500/20'
-          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-cyan-500/60 hover:text-cyan-300'
+          ? 'bg-cyan-500 text-white dark:text-slate-950 border-cyan-500 dark:border-cyan-400 shadow-md shadow-cyan-500/20'
+          : 'bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-cyan-500/60 hover:text-cyan-600 dark:hover:text-cyan-300'
       }`;
       btn.textContent = cat;
       btn.addEventListener('click', () => {
@@ -309,19 +309,19 @@ const projectData1 = [
     container.innerHTML = '';
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="col-span-full text-center py-14 text-slate-400 text-sm">No projects match your search. Try another keyword!</div>`;
+      container.innerHTML = `<div class="col-span-full text-center py-14 text-slate-500 dark:text-slate-400 text-sm">No projects match your search. Try another keyword!</div>`;
       return;
     }
 
     filtered.forEach(item => {
       const cat = item.category || inferCategory(item);
       const card = document.createElement('article');
-      card.className = 'group relative bg-slate-900 border border-slate-800 hover:border-cyan-500/60 rounded-2xl overflow-hidden flex flex-col shadow-lg hover:shadow-cyan-500/10 hover:-translate-y-1 transition-all duration-300';
+      card.className = 'group relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-cyan-500/60 rounded-2xl overflow-hidden flex flex-col shadow-sm hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1 transition-all duration-300';
 
       // Thumbnail
       const imgWrap = document.createElement('a');
       imgWrap.href = item.playUrl;
-      imgWrap.className = 'relative block aspect-video overflow-hidden bg-slate-950';
+      imgWrap.className = 'relative block aspect-video overflow-hidden bg-slate-100 dark:bg-slate-950';
       const img = document.createElement('img');
       img.src = item.imageUrl;
       img.alt = item.name;
@@ -341,13 +341,13 @@ const projectData1 = [
 
       const title = document.createElement('h2');
       title.textContent = item.name;
-      title.className = 'text-sm sm:text-base font-bold text-white leading-snug group-hover:text-cyan-300 transition';
+      title.className = 'text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug group-hover:text-cyan-600 dark:group-hover:text-cyan-300 transition';
       body.appendChild(title);
 
       if (item.description) {
         const desc = document.createElement('p');
         desc.textContent = item.description;
-        desc.className = 'text-xs text-slate-400 leading-relaxed line-clamp-2';
+        desc.className = 'text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2';
         body.appendChild(desc);
       }
 
@@ -357,20 +357,38 @@ const projectData1 = [
         item.tags.slice(0, 4).forEach(tag => {
           const badge = document.createElement('span');
           badge.textContent = tag;
-          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700';
+          badge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-cyan-700 dark:text-cyan-300 border border-slate-200 dark:border-slate-700';
           tagRow.appendChild(badge);
         });
         body.appendChild(tagRow);
       }
 
-      // Direct Mobile-Friendly Action Button Row (always clickable on phones!)
+      // Action Buttons (Play Project + RESTORED Code 1 & Code 2 buttons — visible on mobile & desktop!)
       const actions = document.createElement('div');
-      actions.className = 'mt-auto pt-3 flex items-center gap-2';
-      const openBtn = document.createElement('a');
-      openBtn.href = item.playUrl;
-      openBtn.className = 'flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:opacity-95 text-white text-center text-xs font-bold transition';
-      openBtn.textContent = 'Open Project →';
-      actions.appendChild(openBtn);
+      actions.className = 'mt-auto pt-3 space-y-2';
+
+      const playBtn = document.createElement('a');
+      playBtn.href = item.playUrl;
+      playBtn.className = 'block w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-center text-xs font-bold shadow-sm transition';
+      playBtn.textContent = 'Play Project';
+      actions.appendChild(playBtn);
+
+      const codeRow = document.createElement('div');
+      codeRow.className = 'grid grid-cols-2 gap-2';
+
+      const code1Btn = document.createElement('a');
+      code1Btn.href = item.sourceCode1 || '#';
+      code1Btn.className = 'py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-center text-[11px] font-semibold transition';
+      code1Btn.textContent = 'Code 1';
+      codeRow.appendChild(code1Btn);
+
+      const code2Btn = document.createElement('a');
+      code2Btn.href = item.sourceCode2 || '#';
+      code2Btn.className = 'py-1.5 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-center text-[11px] font-semibold transition';
+      code2Btn.textContent = 'Code 2';
+      codeRow.appendChild(code2Btn);
+
+      actions.appendChild(codeRow);
       body.appendChild(actions);
 
       card.appendChild(body);

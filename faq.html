@@ -3,50 +3,58 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FAQ | JavaScript Small Projects by Nitish Khobragade</title>
+    <title>FAQ | JavaScript Small Projects by Nitish Khobragade - NTechBay</title>
     <meta name="author" content="Nitish Khobragade" />
-    <meta name="description" content="Frequently asked questions about JavaScript Small Projects, QR & Barcode Generator, and NMusicBay Audio Visualizer Studio." />
+    <meta name="description" content="Frequently asked questions about JavaScript Small Projects, QR & Barcode Generator, and Audio Visualizer Studio." />
     <link rel="icon" type="image/png" href="./logo-n.png" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
     <div id="site-header"></div>
 
     <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 space-y-8">
         <div class="text-center space-y-2">
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Frequently Asked Questions</h1>
-            <p class="text-sm text-slate-400">Everything you need to know about using our free JavaScript tools.</p>
+            <p class="text-sm text-slate-600 dark:text-slate-400">Everything you need to know about using our free JavaScript tools.</p>
         </div>
 
         <div class="space-y-3">
-            <details open class="group rounded-2xl bg-slate-900 border border-slate-800 p-5">
-                <summary class="font-bold text-white cursor-pointer flex items-center justify-between text-sm">
+            <details open class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+                <summary class="font-bold cursor-pointer flex items-center justify-between text-sm">
                     Are my uploaded songs and images uploaded to any server?
-                    <i class="fa-solid fa-chevron-down text-xs text-cyan-400 transition group-open:rotate-180"></i>
+                    <i class="fa-solid fa-chevron-down text-xs text-cyan-600 dark:text-cyan-400 transition group-open:rotate-180"></i>
                 </summary>
-                <p class="text-xs text-slate-400 mt-3 leading-relaxed">No! Everything runs 100% locally in your browser using HTML5 Canvas, Web Audio API, and FileReader. Your audio files, photos, logos, and QR data never leave your device.</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">No! Everything runs 100% locally in your browser using HTML5 Canvas, Web Audio API, and FileReader. Your audio files, photos, logos, and QR data never leave your device.</p>
             </details>
-            <details class="group rounded-2xl bg-slate-900 border border-slate-800 p-5">
-                <summary class="font-bold text-white cursor-pointer flex items-center justify-between text-sm">
+            <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+                <summary class="font-bold cursor-pointer flex items-center justify-between text-sm">
+                    How does Auto Dark / Light Mode work?
+                    <i class="fa-solid fa-chevron-down text-xs text-cyan-600 dark:text-cyan-400 transition group-open:rotate-180"></i>
+                </summary>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">By default, <strong>Auto mode</strong> checks Indian Standard Time (IST): 6:00 AM–6:59 PM switches to Light Mode and 7:00 PM–5:59 AM switches to Dark Mode. Tap the toggle in the navbar anytime to manually switch between <strong>Auto</strong>, <strong>Light</strong>, and <strong>Dark</strong>.</p>
+            </details>
+            <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+                <summary class="font-bold cursor-pointer flex items-center justify-between text-sm">
                     How do I make a multi-song JukeBox video in Audio Visualizer Studio?
-                    <i class="fa-solid fa-chevron-down text-xs text-cyan-400 transition group-open:rotate-180"></i>
+                    <i class="fa-solid fa-chevron-down text-xs text-cyan-600 dark:text-cyan-400 transition group-open:rotate-180"></i>
                 </summary>
-                <p class="text-xs text-slate-400 mt-3 leading-relaxed">Open Project 31, tap <strong>Audio / JukeBox</strong> (or the <strong>JukeBox</strong> tab), and select multiple MP3/WAV files. Enable <strong>Shuffle Full Presets</strong> or <strong>Shuffle Bars &amp; Colors</strong> if you want visuals to change automatically, then tap <strong>Export</strong> to record your continuous JukeBox video.</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">Open Project 31, tap <strong>Audio / JukeBox</strong> (or the <strong>JukeBox</strong> tab), and select multiple MP3/WAV files. Enable <strong>Shuffle Full Presets</strong> or <strong>Shuffle Bars &amp; Colors</strong> if you want visuals to change automatically, then tap <strong>Export</strong> to record your continuous JukeBox video.</p>
             </details>
-            <details class="group rounded-2xl bg-slate-900 border border-slate-800 p-5">
-                <summary class="font-bold text-white cursor-pointer flex items-center justify-between text-sm">
+            <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+                <summary class="font-bold cursor-pointer flex items-center justify-between text-sm">
                     Why does the visualizer run faster in Eco mode on my phone?
-                    <i class="fa-solid fa-chevron-down text-xs text-cyan-400 transition group-open:rotate-180"></i>
+                    <i class="fa-solid fa-chevron-down text-xs text-cyan-600 dark:text-cyan-400 transition group-open:rotate-180"></i>
                 </summary>
-                <p class="text-xs text-slate-400 mt-3 leading-relaxed">Heavy CSS/Canvas shadow blur and image blur filters consume significant GPU power on mobile browsers. <strong>Eco (Fast)</strong> mode disables heavy blur passes and caps particle count so phones stay silky smooth at 30–60 FPS.</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">Heavy canvas shadow blur and image blur filters consume significant GPU power on mobile browsers. <strong>Eco (Fast)</strong> mode skips heavy blur passes and caps particle count so phones stay silky smooth.</p>
             </details>
-            <details class="group rounded-2xl bg-slate-900 border border-slate-800 p-5">
-                <summary class="font-bold text-white cursor-pointer flex items-center justify-between text-sm">
-                    Are all projects free to learn from and use?
-                    <i class="fa-solid fa-chevron-down text-xs text-cyan-400 transition group-open:rotate-180"></i>
+            <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+                <summary class="font-bold cursor-pointer flex items-center justify-between text-sm">
+                    Who created this repository?
+                    <i class="fa-solid fa-chevron-down text-xs text-cyan-600 dark:text-cyan-400 transition group-open:rotate-180"></i>
                 </summary>
-                <p class="text-xs text-slate-400 mt-3 leading-relaxed">Yes! Every project on this site is open source and created for education, experimentation, and personal creativity by Nitish Khobragade (NMusicBay).</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 leading-relaxed">Created and maintained by <a href="https://nitishkhobragade.github.io/portfolio.nitish/" target="_blank" rel="noopener noreferrer" class="font-bold text-cyan-700 dark:text-cyan-400 hover:underline">Nitish Khobragade</a> Founder of <a href="https://www.ntechbay.in/" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-700 dark:text-indigo-400 hover:underline">NTechBay</a>.</p>
             </details>
         </div>
     </main>

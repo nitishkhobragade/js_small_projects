@@ -3,62 +3,65 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Services | JavaScript Small Projects &amp; NMusicBay</title>
+    <title>Services | JavaScript Small Projects &amp; NTechBay</title>
     <meta name="author" content="Nitish Khobragade" />
-    <meta name="description" content="Explore web development, interactive JavaScript tools, audio visualizer templates, UI/UX design, and custom utility services by Nitish Khobragade (NMusicBay)." />
+    <meta name="description" content="Explore web development, interactive JavaScript tools, UI/UX design, and custom utility services by Nitish Khobragade, Founder of NTechBay." />
     <link rel="icon" type="image/png" href="./logo-n.png" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
     <div id="site-header"></div>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-12 space-y-10">
         <section class="text-center space-y-3">
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
                 <i class="fa-solid fa-cubes"></i> What We Build
             </span>
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Services &amp; Capabilities</h1>
-            <p class="text-slate-400 max-w-2xl mx-auto text-sm sm:text-base">Custom frontend engineering, audio-visual tools, and responsive web applications by <strong class="text-white">Nitish Khobragade</strong> &amp; <strong class="text-cyan-300">NMusicBay</strong>.</p>
+            <p class="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base">
+                Custom frontend engineering and responsive web applications by <a href="https://nitishkhobragade.github.io/portfolio.nitish/" target="_blank" rel="noopener noreferrer" class="font-bold text-cyan-700 dark:text-cyan-300 hover:underline">Nitish Khobragade</a> Founder of <a href="https://www.ntechbay.in/" target="_blank" rel="noopener noreferrer" class="font-bold text-indigo-700 dark:text-indigo-300 hover:underline">NTechBay</a>.
+            </p>
         </section>
 
         <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-lg"><i class="fa-solid fa-code"></i></div>
-                <h2 class="text-base font-bold text-white">Custom Web Applications</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Fast, mobile-responsive landing pages, portfolios, dashboards, and utility tools built with clean HTML, Tailwind CSS, and Vanilla JS.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-cyan-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-lg"><i class="fa-solid fa-code"></i></div>
+                <h2 class="text-base font-bold">Custom Web Applications</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Fast, mobile-responsive landing pages, portfolios, dashboards, and utility tools built with clean HTML, Tailwind CSS, and Vanilla JS.</p>
             </div>
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-fuchsia-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-fuchsia-500/15 text-fuchsia-400 flex items-center justify-center text-lg"><i class="fa-solid fa-wave-square"></i></div>
-                <h2 class="text-base font-bold text-white">Audio Visualizers &amp; JukeBox</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Custom Avee-style &amp; Poweramp-inspired visualizer templates, YouTube 16:9 / Reels 9:16 exports, and branded DJ remix videos for NMusicBay.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-fuchsia-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400 flex items-center justify-center text-lg"><i class="fa-solid fa-wave-square"></i></div>
+                <h2 class="text-base font-bold">Audio Visualizers &amp; Media Tools</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Custom interactive audio visualizer templates, YouTube 16:9 / Reels 9:16 exporters, and browser-based JukeBox video creators.</p>
             </div>
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg"><i class="fa-solid fa-qrcode"></i></div>
-                <h2 class="text-base font-bold text-white">Business Utility Tools</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Client-side QR &amp; Barcode generators, UPI payment QR creators, vCards, calculators, and encoders with zero server dependency.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg"><i class="fa-solid fa-qrcode"></i></div>
+                <h2 class="text-base font-bold">Business Utility Tools</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Client-side QR &amp; Barcode generators, UPI payment QR creators, vCards, calculators, and encoders with zero server dependency.</p>
             </div>
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg"><i class="fa-solid fa-mobile-screen-button"></i></div>
-                <h2 class="text-base font-bold text-white">Mobile-First UI/UX</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Transforming legacy desktop pages into smooth, responsive, touch-friendly experiences optimized for Android &amp; iOS phones.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-amber-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <h2 class="text-base font-bold">Mobile-First UI/UX</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Transforming legacy desktop pages into smooth, responsive, touch-friendly experiences optimized for Android &amp; iOS phones.</p>
             </div>
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-indigo-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-lg"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
-                <h2 class="text-base font-bold text-white">SEO &amp; Performance Tuning</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Rich meta tags, Open Graph cards, structured JSON-LD data, and lightweight rendering pipelines that boost Google visibility &amp; speed.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+                <h2 class="text-base font-bold">SEO &amp; Performance Tuning</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Rich meta tags, Open Graph cards, structured JSON-LD data, and lightweight rendering pipelines that boost Google visibility &amp; speed.</p>
             </div>
-            <div class="p-6 rounded-2xl bg-slate-900 border border-slate-800 hover:border-rose-500/50 transition space-y-3">
-                <div class="w-11 h-11 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg"><i class="fa-solid fa-gamepad"></i></div>
-                <h2 class="text-base font-bold text-white">Interactive Mini Games</h2>
-                <p class="text-xs text-slate-400 leading-relaxed">Playable browser games like Tic Tac Toe, Rock Paper Scissors, Whack-a-Mole, and Candy Crush built cleanly in JavaScript.</p>
+            <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-rose-500/50 transition space-y-3">
+                <div class="w-11 h-11 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg"><i class="fa-solid fa-gamepad"></i></div>
+                <h2 class="text-base font-bold">Interactive Mini Games</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Playable browser games like Tic Tac Toe, Rock Paper Scissors, Whack-a-Mole, and Candy Crush built cleanly in JavaScript.</p>
             </div>
         </section>
 
         <section class="rounded-2xl bg-gradient-to-r from-cyan-500/15 to-indigo-600/15 border border-cyan-500/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-                <h2 class="text-lg font-bold text-white">Need a custom tool or visualizer?</h2>
-                <p class="text-xs text-slate-300 mt-1">Let's collaborate on your next web project or music video template.</p>
+                <h2 class="text-lg font-bold">Need a custom tool or website?</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">Let's collaborate on your next web project with NTechBay.</p>
             </div>
             <a href="./contact.html" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-xs font-bold shadow-lg hover:opacity-95 transition shrink-0">Contact Us</a>
         </section>
